@@ -57,9 +57,9 @@ end
 
 function Shifter:draw(g, wheel)
   local r = wheel.radius
-  local px, py = wheel.x + r * 0.26, wheel.y - r * 0.22      -- pivot on the column
-  local angle = math.rad(-72) + self.swing * math.rad(9)       -- leans up and right
-  local len = r * 0.78
+  local px, py = wheel.x, wheel.y
+  local angle = self.swing * math.rad(45) -- P points down-right, N is level, R points up-right.
+  local len = r * 1.18 -- The knob clears the rim with a little extra reach.
   local dx, dy = math.cos(angle), math.sin(angle)
   local ex, ey = px + dx * len, py + dy * len
 
@@ -72,10 +72,10 @@ function Shifter:draw(g, wheel)
   stickLine(g, px - 2, py - 2, ex - 2, ey - 2, math.max(1, r * 0.005), C.glint)
 
   -- knob
-  g.setColor(C.dark);   g.circle("fill", ex, ey, r * 0.058)
-  g.setColor(C.mid);    g.circle("fill", ex, ey, r * 0.050)
-  g.setColor(C.chrome); g.circle("fill", ex - r * 0.01, ey - r * 0.01, r * 0.036)
-  g.setColor(C.glint);  g.circle("fill", ex - r * 0.02, ey - r * 0.02, r * 0.012)
+  g.setColor(C.dark);   g.circle("fill", ex, ey, r * 0.045)
+  g.setColor(C.mid);    g.circle("fill", ex, ey, r * 0.039)
+  g.setColor(C.chrome); g.circle("fill", ex - r * 0.01, ey - r * 0.01, r * 0.028)
+  g.setColor(C.glint);  g.circle("fill", ex - r * 0.02, ey - r * 0.02, r * 0.010)
 
   -- collar where it leaves the column
   g.setColor(C.dark); g.circle("fill", px, py, r * 0.065)
@@ -86,19 +86,45 @@ function Shifter:draw(g, wheel)
   g.setColor(1, 1, 1)
 end
 
--- Small "P R N D" strip with the current gear lit. Place it anywhere (dash panel, column plate).
+-- Recessed selector panel; a short line marks the selected position.
 function Shifter:drawIndicator(g, x, y, size)
   size = size or 16
   local font = self.fonts[size]
   if not font then font = love.graphics.newFont(size); self.fonts[size] = font end
   local prev = g.getFont()
   g.setFont(font)
-  local step = size * 1.5
+
+  local pad = size * 0.45
+  local step = size * 1.55
+  local width = pad * 2 + size + step * (#self.gears - 1)
+  local height = size * 2.55
+  local radius = size * 0.38
+
+  g.setColor(0, 0, 0, 0.5)
+  g.rectangle("fill", x + 4, y + 6, width, height, radius, radius)
+  g.setColor(0.19, 0.2, 0.22)
+  g.rectangle("fill", x, y, width, height, radius, radius)
+  g.setColor(0.07, 0.075, 0.085)
+  g.rectangle("fill", x + 2, y + 2, width - 4, height - 4, radius * 0.8, radius * 0.8)
+  g.setColor(0.025, 0.027, 0.032)
+  g.rectangle("fill", x + 5, y + 5, width - 10, height - 10, radius * 0.55, radius * 0.55)
+  g.setColor(0.34, 0.36, 0.39, 0.8)
+  g.setLineWidth(math.max(1, size * 0.06))
+  g.line(x + radius, y + 4, x + width - radius, y + 4)
+
   for i, name in ipairs(self.gears) do
     local active = (i == self.index)
     if active then g.setColor(1.0, 0.75, 0.25) else g.setColor(0.5, 0.5, 0.5, 0.7) end
-    g.print(name, x + (i - 1) * step, y)
+    local labelX = x + pad + (i - 1) * step + (size - font:getWidth(name)) / 2
+    g.print(name, labelX, y + pad)
+    if active then
+      local markerX = labelX + font:getWidth(name) / 2
+      g.setColor(1.0, 0.75, 0.25)
+      g.setLineWidth(math.max(1, size * 0.09))
+      g.line(markerX, y + pad + size * 1.35, markerX, y + height - pad * 0.6)
+    end
   end
+  g.setLineWidth(1)
   g.setFont(prev)
   g.setColor(1, 1, 1)
 end

@@ -41,20 +41,49 @@ local function updateRPM(car, dt, accelerating, shiftedUp)
   end
 end
 
-function Car.new(x, y)
-  return setmetatable({ x = x, y = y, angle = -math.pi / 2, speed = 0, steer = 0, gear = 1, rpm = 0.08 }, Car)
+local function brakeToStop(speed, dt)
+  local amount = BRAKE * dt
+  if speed > 0 then return math.max(0, speed - amount) end
+  if speed < 0 then return math.min(0, speed + amount) end
+  return 0
 end
 
-function Car:update(dt, kb, world)
+function Car.new(x, y)
+  return setmetatable({
+    x = x, y = y, angle = -math.pi / 2, speed = 0, steer = 0,
+    gear = 1, rpm = 0.08,
+  }, Car)
+end
+
+function Car:update(dt, kb, world, driveState)
   local up    = kb.isDown("w", "up")
   local down  = kb.isDown("s", "down")
   local left  = kb.isDown("a", "left")
   local right = kb.isDown("d", "right")
-  local accelerating = up and not down
-
   local gearRatio = GEAR_RATIOS[self.gear]
+  local manualSelector = driveState and driveState.mode == "M"
+  local accelerating = up and not down
+  local acceleratingInGear = accelerating
 
-  if up then self.speed = self.speed + ACCEL * gearRatio * dt
+  if manualSelector then
+    local direction = (driveState.selector == "P" and 1)
+      or (driveState.selector == "R" and -1)
+      or 0
+    acceleratingInGear = accelerating and direction ~= 0
+
+    if up and direction ~= 0 then
+      if self.speed * direction < 0 then
+        self.speed = brakeToStop(self.speed, dt)
+      else
+        self.speed = self.speed + direction * ACCEL * gearRatio * dt
+      end
+    elseif down then
+      self.speed = brakeToStop(self.speed, dt)
+    else
+      self.speed = self.speed * (1 - DRAG * dt)
+    end
+  elseif up then
+    self.speed = self.speed + ACCEL * gearRatio * dt
   elseif down then
     self.speed = self.speed - (self.speed > 0 and BRAKE or ACCEL * 0.6) * dt
   else
@@ -91,7 +120,7 @@ function Car:update(dt, kb, world)
     self.speed = 0
   end
 
-  local shiftedUp = updateGear(self, accelerating)
+  local shiftedUp = updateGear(self, acceleratingInGear)
   updateRPM(self, dt, accelerating, shiftedUp)
 end
 

@@ -32,7 +32,12 @@ function Layout.new(w, h)
     },
     shiftIndicator = {
       x = wheelX + wheelRadius + h * 0.045,
-      y = wheelY - wheelRadius * 0.1,
+      y = wheelY - wheelRadius * 0.52,
+      size = math.max(12, math.floor(h * 0.025)),
+    },
+    driveModeIndicator = {
+      x = math.max(8, wheelX - wheelRadius - h * 0.1),
+      y = wheelY - wheelRadius * 0.52,
       size = math.max(12, math.floor(h * 0.025)),
     },
   }, Layout)

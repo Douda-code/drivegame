@@ -18,7 +18,7 @@ function love.load()
 end
 
 function love.update(dt)
-  car:update(dt, love.keyboard, world)
+  car:update(dt, love.keyboard, world, interior:driveState())
   cam:follow(car, dt)
   interior:update(dt, car)
   local w, h = love.graphics.getDimensions()
@@ -58,5 +58,15 @@ function love.keypressed(k)
     love.event.quit()
   elseif k == "f3" then
     showCollisionDebug = not showCollisionDebug
+  elseif k == "m" then
+    interior:toggleSelectorMode()
+  elseif k == "q" then
+    interior:toggleTurnSignal("left")
+  elseif k == "e" then
+    interior:toggleTurnSignal("right")
+  elseif k == "z" then
+    interior:shiftSelector(-1)
+  elseif k == "c" then
+    interior:shiftSelector(1)
   end
 end

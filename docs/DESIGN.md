@@ -16,7 +16,12 @@ Small city driving game. Top-down world seen through a windshield; vivid stylize
 - A smaller fuel gauge sits between RPM and speed. It displays full until a fuel value is added to the car model.
 - Speedometer has ten labeled divisions from 0 to 100 in steps of 10 and a `SPEED` caption to match the other dials.
 - RPM dial shows RPM only; it does not display the changing gear number.
-- Interior sticks are separate modules under `src/interior/sticks/`: the right-side P/N/R selector is decorative, and the left-side turn-signal stalk leans with steering input.
+- Interior sticks are separate modules under `src/interior/sticks/`: the right-side P/N/R selector is decorative, and the left-side turn-signal stalk mirrors its centered shape and leans with steering input.
+- P/N/R positions sit higher in a recessed black panel with shaded trim and a marker line for the selected position.
+- A matching A/M panel sits left of the wheel, aligned vertically with the P/N/R panel. The five-speed gearbox remains automatic. M switches only the P/N/R selector between movement-based automatic positioning and manual positioning; in manual mode Q moves the stick up and E moves it down. In M, W accelerates forward in P, backward in R, and does not propel the car in N; S brakes.
+- The shifter selects N below 1.5 speed units, P while moving forward, and R while reversing. Its stalk eases to 0° for N, −45° for P, and +45° for R.
+- Turn-signal stalk is manual: E toggles right (up 45°) and Q toggles left (down 45°); pressing the same key again cancels it. Z/C move the P/N/R selector up/down in M mode.
+- Both sticks pivot at the wheel center, rest horizontally in neutral, and extend beyond the rim.
 - Interior architecture: dashboard, wheel, gauge, and shared layout are separate modules under `src/interior/`, loaded through `src/interior/init.lua`.
 
 ## Open questions
