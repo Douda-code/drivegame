@@ -1,0 +1,886 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 5e0c9db..e0f86fa 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -13,11 +13,16 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax
+ - `conf.lua`         window config
+ - `src/car.lua`      car physics + top-down sprite
+ - `src/world.lua`    procedural city + fake-3D buildings
+-- `src/interior/` modular interior overlay (layout, dashboard, wheel, gauge)
++- `src/interior/` the cab. `init.lua` (components + shared state + draw order), `layout.lua` (all positions),
++  `component.lua` (base class), `skin.lua` (optional PNG skins), and folders `cabin/` `gauges/` `controls/` `sticks/` `panels/`
+ - `src/camera.lua`   follow cam
+ - `assets/`          sprites/ audio/ fonts/ (placeholders are procedural shapes)
+ - `docs/DESIGN.md` vision + decisions | `docs/ROADMAP.md` task list | `docs/LOG.md` handoff log
+ 
++## Controls
++W/A/S/D or arrows drive. M = auto/manual selector, Z/C = P/N/R in manual. Q/E = turn signals. V/B = sun visors.
++Mouse = taxi meter buttons. F3 = collision boxes, F4 = component overlay (green working / orange placeholder).
++
+ ## Rules for any contributor
+ 1. Read `docs/ROADMAP.md` and the last 5 entries of `docs/LOG.md` before changing anything.
+ 2. One task at a time. Pick the top unchecked item unless told otherwise.
+@@ -27,3 +32,4 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax
+ 6. Targeted edits, don't rewrite whole files for small changes.
+ 7. Record decisions (and why) in `docs/DESIGN.md`.
+ 8. Style: 2-space indent, `local` everything, comments explain *why*.
++9. Interior parts follow the contract in `src/interior/component.lua` and are listed in `docs/INTERIOR_COMPONENTS.md`. Keep that table's status column honest (working vs placeholder).
+diff --git a/assets/README.md b/assets/README.md
+index 9e09b99..d32570b 100644
+--- a/assets/README.md
++++ b/assets/README.md
+@@ -1,2 +1,5 @@
+ # Assets
+ Placeholders are procedural. Drop PNGs in sprites/, named by role (car.png, wheel.png, dash.png).
++
++## Interior skins
++Put transparent PNGs in `assets/sprites/interior/`. Names are listed in `docs/INTERIOR_COMPONENTS.md` (`dash_base`, `wheel`, `radio`, `cb_radio`, `navigation`, `climate_control`, `dashboard_controls`). If a file is missing the procedural placeholder is drawn, so add art one piece at a time.
+diff --git a/docs/INTERIOR_COMPONENTS.md b/docs/INTERIOR_COMPONENTS.md
+new file mode 100644
+index 0000000..cd07e9b
+--- /dev/null
++++ b/docs/INTERIOR_COMPONENTS.md
+@@ -0,0 +1,33 @@
++# Interior components
++
++Status: **working** = reacts to the game; **placeholder** = procedural drawing only (needs real behavior and/or art).
++Press **F4** in-game to outline every component (green = working, orange = placeholder).
++Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it replaces the procedural drawing, otherwise nothing changes. Components marked "layered" have moving parts and need several PNGs later (skin loader doesn't cover them yet).
++
++| Component | File | Status | Skin PNG | Missing |
++|---|---|---|---|---|
++| Dashboard, pillars, roof, mirror | `cabin/dashboard.lua` | placeholder | `dash_base` (full screen, transparent windshield hole) | real art; tied to windshield layout |
++| Sun visors (V / B) | `cabin/sun_visors.lua` | working | none yet | art |
++| Speedometer | `gauges/speedometer.lua` | working | layered (face + needle) | art |
++| RPM gauge | `gauges/rpm.lua` | working | layered | art |
++| Fuel gauge | `gauges/fuel.lua` | placeholder | layered | **car has no fuel**: needle always full |
++| Turn arrows | `sticks/turn_indicator.lua` | working | none yet | bigger / brighter, art |
++| Column shifter (P/N/R, Z / C in M mode) | `sticks/stick_shift.lua` | working | layered | art; D gear if wanted |
++| Turn stalk (Q / E) | `sticks/turn_signal.lua` | working | layered | art, tick sound |
++| P/N/R plate | `sticks/shift_indicator.lua` | working | none yet | art |
++| A/M plate (M toggles) | `sticks/drive_mode.lua` | working | none yet | art |
++| Steering wheel | `controls/wheel.lua` | working | `wheel` (rotates with steering) | art |
++| A/C unit | `controls/climate_control.lua` | placeholder | `climate_control` | dials/buttons do nothing |
++| Rollers + sliders | `controls/dashboard_controls.lua` | placeholder | `dashboard_controls` | not draggable; no effect |
++| FM radio | `panels/radio.lua` | placeholder | `radio` | no tuning, no audio |
++| CB radio + mic | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio; covers windshield |
++| Navigation screen | `panels/navigation.lua` | placeholder | `navigation` | route is fake; covers windshield |
++| Taxi fare meter (mouse) | `panels/taxi_meter.lua` | working | none yet | no passengers/trips in the world yet |
++
++## Adding or changing a component
++1. File in the matching folder, built with `Component.extend(name, { skin=..., status=... })` (see `src/interior/component.lua`).
++2. Implement `draw(g, rect, state)`; optionally `update(dt, state)` and `mousepressed(x, y, btn, rect, state)`.
++3. Add its rectangle to `layout.lua`, construct it in `Interior.new()`, add one line to `ORDER` in `init.lua`.
++4. Add a row above and a LOG entry.
++
++`state` (built each frame in `init.lua`): `car, layout, t, speedNeedle, rpmNeedle, fuel, steer, wheelRotation, mode, gear, signalLeft, signalRight`. Add new shared values there instead of passing extra arguments.
+diff --git a/docs/LOG.md b/docs/LOG.md
+index 476cfc8..a05fed7 100644
+--- a/docs/LOG.md
++++ b/docs/LOG.md
+@@ -84,3 +84,4 @@
+ 2026-11-28 | Codex | Restored the original A/C unit with two dials, center vent louvers, and mode buttons. Moved the two rollers and three sliders into their own small control plate mounted on the lower-left dashboard. Not runtime-tested. Next: check spacing around the wheel and A/C unit in-game. Known issues: both control plates are visual only.
+ 2026-11-28 | Codex | Split the sun-visor state and animation so V toggles only the left visor and B toggles only the right. Not runtime-tested. Next: verify the independent controls in-game. Known issues: none confirmed.
+ 2026-11-28 | Codex | Removed the shared bezel/backing box from the lower-left roller-and-slider controls so the knobs and tracks sit directly on the wooden dashboard. Not runtime-tested. Next: check contrast and spacing in-game. Known issues: none confirmed.
++2026-11-28 | Claude | Refactored src/interior: every part now extends Component (new/update/draw/mousepressed) and reads one shared state table built in init.lua; draw order is a single ORDER list. Moved files into cabin/ gauges/ controls/ sticks/ panels/. Added skin.lua (assets/sprites/interior/<name>.png replaces procedural drawing when present), F4 component overlay, and docs/INTERIOR_COMPONENTS.md. Headless-tested with mocked love (syntax, 90 frames, taxi click, skin swap); not run in real LÖVE. Next: layout cleanup so CB and nav stop covering the windshield. Known issues: fuel gauge always full (car has no fuel); gauges/stick parts don't use skins yet (layered art).
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 7bf0a73..cdba476 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -33,3 +33,10 @@
+ - [ ] Decide goal (see DESIGN open questions)
+ - [ ] Audio: engine pitch by speed, ambient, radio
+ - [ ] Menu / pause / settings
++
++## Interior cleanup (next)
++- [x] Shared component interface, shared state table, folder grouping, skin loader, F4 overlay
++- [ ] Move CB radio and nav screen off the windshield; rebalance the bottom-right stack (CB / FM / fare meter)
++- [ ] Fuel system on the car (drain with distance) so the fuel gauge means something
++- [ ] Make FM radio and A/C dials/sliders respond to the mouse
++- [ ] Turn arrows: bigger and brighter
+diff --git a/main.lua b/main.lua
+index 58bf8d7..6c80327 100644
+--- a/main.lua
++++ b/main.lua
+@@ -58,6 +58,8 @@ function love.keypressed(k)
+     love.event.quit()
+   elseif k == "f3" then
+     showCollisionDebug = not showCollisionDebug
++  elseif k == "f4" then
++    interior:toggleDebug()
+   elseif k == "v" then
+     interior:toggleSunVisor("left")
+   elseif k == "b" then
+diff --git a/src/interior/dashboard.lua b/src/interior/cabin/dashboard.lua
+similarity index 93%
+rename from src/interior/dashboard.lua
+rename to src/interior/cabin/dashboard.lua
+index 67f58d2..8eb50ee 100644
+--- a/src/interior/dashboard.lua
++++ b/src/interior/cabin/dashboard.lua
+@@ -1,6 +1,6 @@
+ -- Dashboard structure, pillars, windshield frame, and rear-view mirror.
+-local Dashboard = {}
+-Dashboard.__index = Dashboard
++local Component = require("src.interior.component")
++local Dashboard = Component.extend("dashboard", { skin = "dash_base", status = "placeholder", debug = false })
+ 
+ local function drawShadeBands(g, x, y, w, height, steps, top, bottom)
+   local bandHeight = height / steps
+@@ -53,7 +53,8 @@ function Dashboard:windshieldRect(layout)
+   return layout:windshield()
+ end
+ 
+-function Dashboard:draw(g, w, h, layout)
++function Dashboard:draw(g, screen, state)
++  local w, h, layout = screen.w, screen.h, state.layout
+   local clipX, wy, clipW, wh, topX, topW, bottomX, bottomW = layout:windshield()
+   topX, topW = topX or clipX, topW or clipW
+   bottomX, bottomW = bottomX or clipX, bottomW or clipW
+diff --git a/src/interior/sun_visors.lua b/src/interior/cabin/sun_visors.lua
+similarity index 91%
+rename from src/interior/sun_visors.lua
+rename to src/interior/cabin/sun_visors.lua
+index b868587..d625bce 100644
+--- a/src/interior/sun_visors.lua
++++ b/src/interior/cabin/sun_visors.lua
+@@ -1,6 +1,6 @@
+ -- Paired roof visors fold straight down over the upper windshield when toggled.
+-local SunVisors = {}
+-SunVisors.__index = SunVisors
++local Component = require("src.interior.component")
++local SunVisors = Component.extend("sun_visors", { status = "working", debug = false })
+ 
+ function SunVisors.new()
+   return setmetatable({
+@@ -52,7 +52,8 @@ local function drawVisor(g, x, hingeY, width, height, progress)
+   g.pop()
+ end
+ 
+-function SunVisors:draw(g, layout)
++function SunVisors:draw(g, screen, state)
++  local layout = state.layout
+   local topX, topY, topWidth = layout:windshield()
+   local visorWidth = math.min(layout.w * 0.24, topWidth * 0.37)
+   local visorHeight = math.max(24, layout.h * 0.10)
+diff --git a/src/interior/component.lua b/src/interior/component.lua
+new file mode 100644
+index 0000000..a0114a0
+--- /dev/null
++++ b/src/interior/component.lua
+@@ -0,0 +1,54 @@
++-- Base class for everything drawn inside the cab.
++-- Contract (every interior component follows it, so any model can add or swap one):
++--   Class.new(...)                       create
++--   comp:update(dt, state)               optional, per frame
++--   comp:draw(g, rect, state)            procedural placeholder drawing
++--   comp:mousepressed(x, y, btn, rect, state) -> boolean (true = click consumed), optional
++-- `rect` comes from layout.lua; `state` is the shared table built in interior/init.lua.
++-- Real art: set opts.skin = "<name>" and drop assets/sprites/interior/<name>.png; render() then
++-- uses the PNG instead of draw() automatically (see skin.lua). Only for components without moving
++-- parts; things with needles/handles need their own layered art later.
++local Skin = require("src.interior.skin")
++
++local Component = {}
++Component.__index = Component
++
++-- opts: skin (png name), status ("working" | "placeholder"), debug (false = hide in F4 overlay)
++function Component.extend(name, opts)
++  opts = opts or {}
++  local class = setmetatable({}, { __index = Component })
++  class.__index = class
++  class.componentName = name
++  class.skin = opts.skin
++  class.status = opts.status or "placeholder"
++  class.debugOutline = opts.debug ~= false
++  function class.new(...)
++    local obj = setmetatable({}, class)
++    if obj.init then obj:init(...) end
++    return obj
++  end
++  return class
++end
++
++function Component:update(dt, state) end
++
++function Component:mousepressed(x, y, button, rect, state) return false end
++
++function Component:skinRotation(state) return 0 end
++
++-- Called by the interior each frame. Uses the PNG skin when one exists, else draw().
++function Component:render(g, rect, state)
++  if self.skin and Skin.draw(g, self.skin, rect, self:skinRotation(state)) then return end
++  self:draw(g, rect, state)
++end
++
++-- Screen-space box for the F4 debug overlay: x, y, w, h (or nil to skip).
++function Component:bounds(rect)
++  if rect.w and rect.h then return rect.x, rect.y, rect.w, rect.h end
++  if rect.radius then
++    return rect.x - rect.radius, rect.y - rect.radius, rect.radius * 2, rect.radius * 2
++  end
++  return nil
++end
++
++return Component
+diff --git a/src/interior/climate_control.lua b/src/interior/controls/climate_control.lua
+similarity index 93%
+rename from src/interior/climate_control.lua
+rename to src/interior/controls/climate_control.lua
+index ee65c8b..4bcb9f1 100644
+--- a/src/interior/climate_control.lua
++++ b/src/interior/controls/climate_control.lua
+@@ -1,5 +1,6 @@
+ -- Compact lower-dashboard A/C panel with dials, vent louvers, and mode buttons.
+-local ClimateControl = {}
++local Component = require("src.interior.component")
++local ClimateControl = Component.extend("climate_control", { skin = "climate_control", status = "placeholder" })
+ 
+ local function drawDial(g, x, y, radius)
+   g.setColor(0.025, 0.025, 0.03, 0.6)
+@@ -14,7 +15,7 @@ local function drawDial(g, x, y, radius)
+   g.line(x, y, x + radius * 0.25, y - radius * 0.48)
+ end
+ 
+-function ClimateControl.draw(g, panel)
++function ClimateControl:draw(g, panel, state)
+   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
+ 
+   g.setColor(0, 0, 0, 0.5)
+diff --git a/src/interior/dashboard_controls.lua b/src/interior/controls/dashboard_controls.lua
+similarity index 89%
+rename from src/interior/dashboard_controls.lua
+rename to src/interior/controls/dashboard_controls.lua
+index e0694b7..214d01b 100644
+--- a/src/interior/dashboard_controls.lua
++++ b/src/interior/controls/dashboard_controls.lua
+@@ -1,5 +1,6 @@
+ -- Separate heat/air controls mounted directly to the lower dashboard.
+-local DashboardControls = {}
++local Component = require("src.interior.component")
++local DashboardControls = Component.extend("dashboard_controls", { skin = "dashboard_controls", status = "placeholder" })
+ 
+ local function drawRoller(g, x, y, radius)
+   g.setColor(0.02, 0.02, 0.025, 0.65)
+@@ -18,7 +19,7 @@ local function drawRoller(g, x, y, radius)
+   g.circle("fill", x - radius * 0.15, y - radius * 0.16, radius * 0.2)
+ end
+ 
+-function DashboardControls.draw(g, panel)
++function DashboardControls:draw(g, panel, state)
+   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
+ 
+   -- Rollers and slider tracks sit directly on the wood with no shared backing box.
+diff --git a/src/interior/wheel.lua b/src/interior/controls/wheel.lua
+similarity index 92%
+rename from src/interior/wheel.lua
+rename to src/interior/controls/wheel.lua
+index d01758c..f9974a4 100644
+--- a/src/interior/wheel.lua
++++ b/src/interior/controls/wheel.lua
+@@ -1,8 +1,8 @@
+ -- Steering wheel: thick matte-black retro 3-spoke wheel with a rounded hub pad.
+ -- Look reference: old-school thick rim, chunky tapered spokes, bevelled center pad.
+ -- Tweak the SPOKES table to change spoke count/angles (degrees, 0 = right, 90 = down).
+-local Wheel = {}
+-Wheel.__index = Wheel
++local Component = require("src.interior.component")
++local Wheel = Component.extend("wheel", { skin = "wheel", status = "working" })
+ 
+ local SPOKES = {
+   { angle = 25,  len = 0.94, hub = 0.30, rim = 0.18 },  -- right
+@@ -52,7 +52,10 @@ local function drawHub(g, sr, ox, oy, color, grow)
+ end
+ 
+ -- wheel = { x, y, radius }, rotation in radians
+-function Wheel:draw(g, wheel, rotation)
++function Wheel:skinRotation(state) return state.wheelRotation end
++
++function Wheel:draw(g, wheel, state)
++  local rotation = state.wheelRotation
+   local sx, sy, sr = wheel.x, wheel.y, wheel.radius
+   local rimW = sr * 0.12
+ 
+diff --git a/src/interior/gauges/fuel.lua b/src/interior/gauges/fuel.lua
+index f6315f1..45a0068 100644
+--- a/src/interior/gauges/fuel.lua
++++ b/src/interior/gauges/fuel.lua
+@@ -1,5 +1,6 @@
+ -- Compact fuel gauge for the center position between RPM and speed.
+-local Fuel = {}
++local Component = require("src.interior.component")
++local Fuel = Component.extend("fuel", { status = "placeholder" }) -- car has no fuel yet: always full
+ 
+ local function drawHousing(g, cx, cy, r)
+   g.push()
+@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
+   g.circle("fill", cx, cy, r)
+ end
+ 
+-function Fuel.draw(g, gauge, level)
++function Fuel:draw(g, gauge, state)
++  local level = state.fuel
+   local cx, cy, r = gauge.x, gauge.y, gauge.radius
+   drawHousing(g, cx, cy, r)
+ 
+diff --git a/src/interior/gauges/rpm.lua b/src/interior/gauges/rpm.lua
+index a8dc712..640fd6d 100644
+--- a/src/interior/gauges/rpm.lua
++++ b/src/interior/gauges/rpm.lua
+@@ -1,5 +1,6 @@
+ -- RPM gauge rendering, kept separate so its scale can evolve independently.
+-local RPM = {}
++local Component = require("src.interior.component")
++local RPM = Component.extend("rpm", { status = "working" })
+ 
+ local function drawHousing(g, cx, cy, r)
+   g.push()
+@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
+   g.circle("fill", cx, cy, r)
+ end
+ 
+-function RPM.draw(g, gauge, fill)
++function RPM:draw(g, gauge, state)
++  local fill = state.rpmNeedle
+   local cx, cy, r = gauge.x, gauge.y, gauge.radius
+   drawHousing(g, cx, cy, r)
+ 
+diff --git a/src/interior/gauges/speedometer.lua b/src/interior/gauges/speedometer.lua
+index 37485d5..23e015b 100644
+--- a/src/interior/gauges/speedometer.lua
++++ b/src/interior/gauges/speedometer.lua
+@@ -1,5 +1,6 @@
+ -- Recessed speedometer rendering.
+-local Speedometer = {}
++local Component = require("src.interior.component")
++local Speedometer = Component.extend("speedometer", { status = "working" })
+ 
+ local function drawHousing(g, cx, cy, r)
+   g.push()
+@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
+   g.circle("fill", cx, cy, r)
+ end
+ 
+-function Speedometer.draw(g, gauge, needle)
++function Speedometer:draw(g, gauge, state)
++  local needle = state.speedNeedle
+   local cx, cy, r = gauge.x, gauge.y, gauge.radius
+   drawHousing(g, cx, cy, r)
+ 
+diff --git a/src/interior/init.lua b/src/interior/init.lua
+index 681fd61..3c496e6 100644
+--- a/src/interior/init.lua
++++ b/src/interior/init.lua
+@@ -1,73 +1,127 @@
+--- Interior façade. Shared layout and ordered component rendering.
++-- Interior façade. Builds every component, keeps the shared state table, and draws them in order.
++-- To add a component: write it with Component.extend (see component.lua), add it to
++-- Interior.new(), then add one line to ORDER. Draw order = list order (back to front).
+ local Layout = require("src.interior.layout")
+-local Dashboard = require("src.interior.dashboard")
++local Dashboard = require("src.interior.cabin.dashboard")
++local SunVisors = require("src.interior.cabin.sun_visors")
+ local Speedometer = require("src.interior.gauges.speedometer")
+ local RPM = require("src.interior.gauges.rpm")
+ local Fuel = require("src.interior.gauges.fuel")
+-local Wheel = require("src.interior.wheel")
++local Wheel = require("src.interior.controls.wheel")
++local ClimateControl = require("src.interior.controls.climate_control")
++local DashboardControls = require("src.interior.controls.dashboard_controls")
+ local StickShift = require("src.interior.sticks.stick_shift")
+ local TurnSignal = require("src.interior.sticks.turn_signal")
+ local TurnIndicator = require("src.interior.sticks.turn_indicator")
+ local DriveMode = require("src.interior.sticks.drive_mode")
+-local TaxiMeter = require("src.interior.taxi_meter")
+-local Radio = require("src.interior.radio")
+-local SunVisors = require("src.interior.sun_visors")
+-local CBRadio = require("src.interior.cb_radio")
+-local Navigation = require("src.interior.navigation")
+-local ClimateControl = require("src.interior.climate_control")
+-local DashboardControls = require("src.interior.dashboard_controls")
++local ShiftIndicator = require("src.interior.sticks.shift_indicator")
++local TaxiMeter = require("src.interior.panels.taxi_meter")
++local Radio = require("src.interior.panels.radio")
++local CBRadio = require("src.interior.panels.cb_radio")
++local Navigation = require("src.interior.panels.navigation")
+ 
+ local Interior = {}
+ Interior.__index = Interior
+ local STOPPED_SPEED = 1.5
+ 
++-- key = field in self.components, rect = key in layout.lua
++local ORDER = {
++  { key = "dashboard",         rect = "screen" },
++  { key = "sunVisors",         rect = "screen" },
++  { key = "cbRadio",           rect = "cbRadio" },
++  { key = "navigation",        rect = "navigation" },
++  { key = "speedometer",       rect = "gauge" },
++  { key = "rpm",               rect = "rpmGauge" },
++  { key = "fuel",              rect = "fuelGauge" },
++  { key = "turnIndicator",     rect = "turnIndicators" },
++  { key = "shifter",           rect = "wheel" },
++  { key = "turnSignal",        rect = "wheel" },
++  { key = "wheel",             rect = "wheel" },
++  { key = "shiftIndicator",    rect = "shiftIndicator" },
++  { key = "driveMode",         rect = "driveModeIndicator" },
++  { key = "climate",           rect = "climateControl" },
++  { key = "dashboardControls", rect = "dashboardControls" },
++  { key = "radio",             rect = "radio" },
++  { key = "taxiMeter",         rect = "taxiMeter" },
++}
++
+ function Interior.new()
++  local shifter = StickShift.new("N")
++  local components = {
++    dashboard = Dashboard.new(),
++    sunVisors = SunVisors.new(),
++    cbRadio = CBRadio.new(),
++    navigation = Navigation.new(),
++    speedometer = Speedometer.new(),
++    rpm = RPM.new(),
++    fuel = Fuel.new(),
++    turnIndicator = TurnIndicator.new(),
++    shifter = shifter,
++    turnSignal = TurnSignal.new(),
++    wheel = Wheel.new(),
++    shiftIndicator = ShiftIndicator.new(shifter),
++    driveMode = DriveMode.new(),
++    climate = ClimateControl.new(),
++    dashboardControls = DashboardControls.new(),
++    radio = Radio.new(),
++    taxiMeter = TaxiMeter.new(),
++  }
+   return setmetatable({
+     t = 0,
+     needle = 0,
+     rpmNeedle = 0.08,
+     wheelRotation = 0,
+-    dashboard = Dashboard.new(),
+-    wheel = Wheel.new(),
+-    turnSignal = TurnSignal.new(),
+-    shifter = StickShift.new("N"),
+-    driveMode = DriveMode.new(),
+-    sunVisors = SunVisors.new(),
+     selectorMode = "A",
+-    taxiMeter = TaxiMeter.new(),
++    debug = false,
++    components = components,
++    -- direct handles kept for callers and tests
++    dashboard = components.dashboard,
++    wheelPart = components.wheel,
++    turnSignal = components.turnSignal,
++    shifter = shifter,
++    driveMode = components.driveMode,
++    sunVisors = components.sunVisors,
++    taxiMeter = components.taxiMeter,
+   }, Interior)
+ end
+ 
++-- ---- input-facing API (called from main.lua) ----
+ function Interior:toggleSelectorMode()
+   self.selectorMode = (self.selectorMode == "A") and "M" or "A"
+ end
+ 
+ function Interior:shiftSelector(step)
+-  if self.selectorMode == "M" then
+-    self.shifter:shift(step)
+-  end
++  if self.selectorMode == "M" then self.shifter:shift(step) end
+ end
+ 
+-function Interior:toggleTurnSignal(side)
+-  self.turnSignal:toggle(side)
+-end
+-
+-function Interior:toggleSunVisor(side)
+-  self.sunVisors:toggle(side)
+-end
++function Interior:toggleTurnSignal(side) self.turnSignal:toggle(side) end
++function Interior:toggleSunVisor(side) self.sunVisors:toggle(side) end
++function Interior:toggleDebug() self.debug = not self.debug end
+ 
+ function Interior:driveState()
+   return { mode = self.selectorMode, selector = self.shifter:gear() }
+ end
+ 
+-function Interior:mousepressed(x, y, button, w, h)
+-  local layout = Layout.new(w, h)
+-  return self.taxiMeter:mousepressed(x, y, button, layout.taxiMeter)
++function Interior:windshieldRect(w, h)
++  return Layout.new(w, h):windshield()
+ end
+ 
+-function Interior:windshieldRect(w, h)
+-  local layout = Layout.new(w, h)
+-  return layout:windshield()
++-- ---- shared state: the one table every component reads ----
++function Interior:buildState(car, layout)
++  return {
++    car = car,
++    layout = layout,
++    t = self.t,
++    speedNeedle = self.needle,
++    rpmNeedle = self.rpmNeedle,
++    fuel = car.fuel or 1,
++    steer = car.steer,
++    wheelRotation = self.wheelRotation,
++    mode = self.selectorMode,
++    gear = self.shifter:gear(),
++    signalLeft = self.turnSignal:isLit("left"),
++    signalRight = self.turnSignal:isLit("right"),
++  }
+ end
+ 
+ function Interior:update(dt, car)
+@@ -77,8 +131,6 @@ function Interior:update(dt, car)
+   self.wheelRotation = self.wheelRotation
+     + (car.steer * 1.4 - self.wheelRotation) * (1 - math.exp(-10 * dt))
+ 
+-  self.turnSignal:update(dt)
+-  self.sunVisors:update(dt)
+   if self.selectorMode == "A" then
+     if car.speed > STOPPED_SPEED then
+       self.shifter:setGear("P")
+@@ -88,34 +140,51 @@ function Interior:update(dt, car)
+       self.shifter:setGear("N")
+     end
+   end
+-  self.shifter:update(dt)
+-  self.taxiMeter:update(dt, car)
++
++  self.state = self:buildState(car)
++  for _, entry in ipairs(ORDER) do
++    self.components[entry.key]:update(dt, self.state)
++  end
++end
++
++function Interior:mousepressed(x, y, button, w, h)
++  if not self.state then return false end
++  local layout = Layout.new(w, h)
++  for i = #ORDER, 1, -1 do   -- front-most first
++    local entry = ORDER[i]
++    if self.components[entry.key]:mousepressed(x, y, button, layout[entry.rect], self.state) then
++      return true
++    end
++  end
++  return false
+ end
+ 
+ function Interior:draw(w, h, car)
+   local layout = Layout.new(w, h)
+   local g = love.graphics
++  local state = self:buildState(car, layout)
+ 
+-  self.dashboard:draw(g, w, h, layout)
+-  self.sunVisors:draw(g, layout)
+-  CBRadio.draw(g, layout.cbRadio)
+-  Navigation.draw(g, layout.navigation)
+-  Speedometer.draw(g, layout.gauge, self.needle)
+-  RPM.draw(g, layout.rpmGauge, self.rpmNeedle)
+-  Fuel.draw(g, layout.fuelGauge, car.fuel or 1)
+-  TurnIndicator.draw(g, layout.turnIndicators,
+-    self.turnSignal:isLit("left"), self.turnSignal:isLit("right"))
+-  self.shifter:draw(g, layout.wheel)
+-  self.turnSignal:draw(g, layout.wheel)
+-  self.wheel:draw(g, layout.wheel, self.wheelRotation)
+-  self.shifter:drawIndicator(g, layout.shiftIndicator.x, layout.shiftIndicator.y, layout.shiftIndicator.size)
+-  local mode = layout.driveModeIndicator
+-  self.driveMode:draw(g, mode.x, mode.y, mode.size, self.selectorMode)
+-  ClimateControl.draw(g, layout.climateControl)
+-  DashboardControls.draw(g, layout.dashboardControls)
+-  Radio.draw(g, layout.radio)
+-  self.taxiMeter:draw(g, layout.taxiMeter)
++  for _, entry in ipairs(ORDER) do
++    self.components[entry.key]:render(g, layout[entry.rect], state)
++  end
++  if self.debug then self:drawDebug(g, layout) end
++  g.setColor(1, 1, 1)
++end
+ 
++-- F4 overlay: green = working, orange = placeholder.
++function Interior:drawDebug(g, layout)
++  g.setLineWidth(1)
++  for _, entry in ipairs(ORDER) do
++    local comp = self.components[entry.key]
++    if comp.debugOutline then
++      local x, y, bw, bh = comp:bounds(layout[entry.rect])
++      if x then
++        if comp.status == "working" then g.setColor(0.2, 1, 0.4, 0.9) else g.setColor(1, 0.6, 0.1, 0.9) end
++        g.rectangle("line", x, y, bw, bh)
++        g.print(comp.componentName .. " [" .. comp.status .. "]", x + 3, y + 2)
++      end
++    end
++  end
+   g.setColor(1, 1, 1)
+ end
+ 
+diff --git a/src/interior/layout.lua b/src/interior/layout.lua
+index 4d7667b..aff7445 100644
+--- a/src/interior/layout.lua
++++ b/src/interior/layout.lua
+@@ -21,6 +21,7 @@ function Layout.new(w, h)
+   return setmetatable({
+     w = w,
+     h = h,
++    screen = { x = 0, y = 0, w = w, h = h },
+     wheel = {
+       x = wheelX,
+       y = wheelY,
+diff --git a/src/interior/cb_radio.lua b/src/interior/panels/cb_radio.lua
+similarity index 95%
+rename from src/interior/cb_radio.lua
+rename to src/interior/panels/cb_radio.lua
+index 6b0dde4..3db2fec 100644
+--- a/src/interior/cb_radio.lua
++++ b/src/interior/panels/cb_radio.lua
+@@ -1,5 +1,6 @@
+ -- Decorative CB radio and hanging handset mounted below the left sun visor.
+-local CBRadio = {}
++local Component = require("src.interior.component")
++local CBRadio = Component.extend("cb_radio", { skin = "cb_radio", status = "placeholder" })
+ local fonts = {}
+ 
+ local function font(size)
+@@ -46,7 +47,7 @@ local function drawHandset(g, x, y, w, h)
+   g.printf("CB", x, y + h * 0.76, w, "center")
+ end
+ 
+-function CBRadio.draw(g, panel)
++function CBRadio:draw(g, panel, state)
+   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
+   local micX, micY = panel.micX, panel.micY
+   local micW, micH = panel.micW, panel.micH
+diff --git a/src/interior/navigation.lua b/src/interior/panels/navigation.lua
+similarity index 92%
+rename from src/interior/navigation.lua
+rename to src/interior/panels/navigation.lua
+index 4cc772f..cfb95d7 100644
+--- a/src/interior/navigation.lua
++++ b/src/interior/panels/navigation.lua
+@@ -1,7 +1,8 @@
+ -- Small dash-mounted navigation unit with a simple route map and side buttons.
+-local Navigation = {}
++local Component = require("src.interior.component")
++local Navigation = Component.extend("navigation", { skin = "navigation", status = "placeholder" })
+ 
+-function Navigation.draw(g, unit)
++function Navigation:draw(g, unit, state)
+   local x, y, w, h = unit.x, unit.y, unit.w, unit.h
+   local buttonX = x + w * 0.84
+   local buttonRadius = h * 0.075
+diff --git a/src/interior/radio.lua b/src/interior/panels/radio.lua
+similarity index 94%
+rename from src/interior/radio.lua
+rename to src/interior/panels/radio.lua
+index 9182b13..c317268 100644
+--- a/src/interior/radio.lua
++++ b/src/interior/panels/radio.lua
+@@ -1,5 +1,6 @@
+ -- Compact retro dashboard radio inspired by the reference image.
+-local Radio = {}
++local Component = require("src.interior.component")
++local Radio = Component.extend("radio", { skin = "radio", status = "placeholder" })
+ local fonts = {}
+ 
+ local function font(size)
+@@ -8,7 +9,7 @@ local function font(size)
+   return fonts[rounded]
+ end
+ 
+-function Radio.draw(g, panel)
++function Radio:draw(g, panel, state)
+   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
+   local previousFont = g.getFont()
+   local scale = math.min(w / 420, h / 82)
+diff --git a/src/interior/taxi_meter.lua b/src/interior/panels/taxi_meter.lua
+similarity index 96%
+rename from src/interior/taxi_meter.lua
+rename to src/interior/panels/taxi_meter.lua
+index e313628..8116dba 100644
+--- a/src/interior/taxi_meter.lua
++++ b/src/interior/panels/taxi_meter.lua
+@@ -1,6 +1,6 @@
+ -- Interactive dashboard fare meter with trip counters and three operating modes.
+-local TaxiMeter = {}
+-TaxiMeter.__index = TaxiMeter
++local Component = require("src.interior.component")
++local TaxiMeter = Component.extend("taxi_meter", { status = "working" })
+ 
+ local BASE_FARE = 3.50
+ local FARE_PER_UNIT = 0.25
+@@ -64,7 +64,8 @@ function TaxiMeter:setMode(mode)
+   self.mode = mode
+ end
+ 
+-function TaxiMeter:update(dt, car)
++function TaxiMeter:update(dt, state)
++  local car = state.car
+   if self.mode == "off" then return end
+ 
+   self.miles = self.miles + math.abs(car.speed) * dt / WORLD_UNITS_PER_MILE
+@@ -92,7 +93,7 @@ function TaxiMeter:mousepressed(x, y, button, bounds)
+   return false
+ end
+ 
+-function TaxiMeter:draw(g, bounds)
++function TaxiMeter:draw(g, bounds, state)
+   local previousFont = g.getFont()
+   local pad, statsH, buttons, fareBox = parts(bounds)
+   local scale = math.max(0.65, math.min(1.2, bounds.h / 160))
+diff --git a/src/interior/skin.lua b/src/interior/skin.lua
+new file mode 100644
+index 0000000..cf5ba02
+--- /dev/null
++++ b/src/interior/skin.lua
+@@ -0,0 +1,36 @@
++-- Optional PNG skins. Looks for assets/sprites/interior/<name>.png; missing file = no skin,
++-- so the procedural placeholder keeps drawing. Add art one component at a time.
++local Skin = { dir = "assets/sprites/interior/", cache = {} }
++
++function Skin.image(name)
++  local cached = Skin.cache[name]
++  if cached ~= nil then return cached or nil end
++  local path = Skin.dir .. name .. ".png"
++  local img = false
++  if love.filesystem.getInfo(path) then
++    local ok, loaded = pcall(love.graphics.newImage, path)
++    if ok then img = loaded end
++  end
++  Skin.cache[name] = img
++  return img or nil
++end
++
++-- Draws the PNG stretched over rect (x,y,w,h) or a circle rect (x,y,radius). Returns true if drawn.
++function Skin.draw(g, name, rect, rotation)
++  local img = Skin.image(name)
++  if not img then return false end
++  local x, y, w, h
++  if rect.w and rect.h then
++    x, y, w, h = rect.x, rect.y, rect.w, rect.h
++  elseif rect.radius then
++    x, y, w, h = rect.x - rect.radius, rect.y - rect.radius, rect.radius * 2, rect.radius * 2
++  else
++    return false
++  end
++  local iw, ih = img:getDimensions()
++  g.setColor(1, 1, 1)
++  g.draw(img, x + w / 2, y + h / 2, rotation or 0, w / iw, h / ih, iw / 2, ih / 2)
++  return true
++end
++
++return Skin
+diff --git a/src/interior/sticks/drive_mode.lua b/src/interior/sticks/drive_mode.lua
+index f35220e..3d2ded7 100644
+--- a/src/interior/sticks/drive_mode.lua
++++ b/src/interior/sticks/drive_mode.lua
+@@ -1,12 +1,13 @@
+ -- Recessed A/M selector panel matching the automatic gear indicator.
+-local DriveMode = {}
+-DriveMode.__index = DriveMode
++local Component = require("src.interior.component")
++local DriveMode = Component.extend("drive_mode", { status = "working" })
+ 
+ function DriveMode.new()
+   return setmetatable({ fonts = {} }, DriveMode)
+ end
+ 
+-function DriveMode:draw(g, x, y, size, mode)
++function DriveMode:draw(g, rect, state)
++  local x, y, size, mode = rect.x, rect.y, rect.size, state.mode
+   local font = self.fonts[size]
+   if not font then font = love.graphics.newFont(size); self.fonts[size] = font end
+   local previousFont = g.getFont()
+@@ -48,4 +49,9 @@ function DriveMode:draw(g, x, y, size, mode)
+   g.setColor(1, 1, 1)
+ end
+ 
++function DriveMode:bounds(rect)
++  local size = rect.size
++  return rect.x, rect.y, size * 0.9 + size + size * 1.55, size * 2.55
++end
++
+ return DriveMode
+diff --git a/src/interior/sticks/shift_indicator.lua b/src/interior/sticks/shift_indicator.lua
+new file mode 100644
+index 0000000..e16b478
+--- /dev/null
++++ b/src/interior/sticks/shift_indicator.lua
+@@ -0,0 +1,20 @@
++-- P/N/R selector plate. Thin component wrapper around StickShift:drawIndicator so the plate
++-- is placed and debugged like every other component.
++local Component = require("src.interior.component")
++
++local ShiftIndicator = Component.extend("shift_indicator", { status = "working" })
++
++function ShiftIndicator:init(shifter)
++  self.shifter = shifter
++end
++
++function ShiftIndicator:draw(g, rect, state)
++  self.shifter:drawIndicator(g, rect.x, rect.y, rect.size)
++end
++
++function ShiftIndicator:bounds(rect)
++  local size = rect.size
++  return rect.x, rect.y, size * 0.9 + size + size * 1.55 * (#self.shifter.gears - 1), size * 2.55
++end
++
++return ShiftIndicator
+diff --git a/src/interior/sticks/stick_shift.lua b/src/interior/sticks/stick_shift.lua
+index 03c46e8..b3a599c 100644
+--- a/src/interior/sticks/stick_shift.lua
++++ b/src/interior/sticks/stick_shift.lua
+@@ -2,8 +2,8 @@
+ -- It does NOT rotate with the wheel. Draw it BEFORE the wheel so the rim passes in front.
+ -- API: new(), gear(), setGear(name), shift(+1/-1), update(dt), draw(g, wheel), drawIndicator(g, x, y, size)
+ -- `wheel` = { x, y, radius } (same table the wheel module uses).
+-local Shifter = {}
+-Shifter.__index = Shifter
++local Component = require("src.interior.component")
++local Shifter = Component.extend("stick_shift", { status = "working", debug = false })
+ 
+ local GEARS = { "P", "N", "R" }
+ 
+diff --git a/src/interior/sticks/turn_indicator.lua b/src/interior/sticks/turn_indicator.lua
+index 4be120c..80d1d50 100644
+--- a/src/interior/sticks/turn_indicator.lua
++++ b/src/interior/sticks/turn_indicator.lua
+@@ -1,5 +1,6 @@
+ -- Paired dashboard arrows driven by the manual turn-signal state.
+-local TurnIndicator = {}
++local Component = require("src.interior.component")
++local TurnIndicator = Component.extend("turn_indicator", { status = "working" })
+ 
+ local function drawArrow(g, cx, cy, size, direction, lit)
+   local shaft = size * 0.3
+@@ -36,9 +37,14 @@ local function drawArrow(g, cx, cy, size, direction, lit)
+   g.polygon("fill", points)
+ end
+ 
+-function TurnIndicator.draw(g, position, leftLit, rightLit)
++function TurnIndicator:draw(g, position, state)
++  local leftLit, rightLit = state.signalLeft, state.signalRight
+   drawArrow(g, position.x - position.spacing, position.y, position.size, -1, leftLit)
+   drawArrow(g, position.x + position.spacing, position.y, position.size, 1, rightLit)
+ end
+ 
++function TurnIndicator:bounds(rect)
++  return rect.x - rect.spacing - rect.size, rect.y - rect.size, rect.spacing * 2 + rect.size * 2, rect.size * 2
++end
++
+ return TurnIndicator
+diff --git a/src/interior/sticks/turn_signal.lua b/src/interior/sticks/turn_signal.lua
+index e88c6dd..97af530 100644
+--- a/src/interior/sticks/turn_signal.lua
++++ b/src/interior/sticks/turn_signal.lua
+@@ -3,8 +3,8 @@
+ -- API: new(), set("left"|"right"|"off"), toggle("left"|"right"), side(), update(dt),
+ --      isLit(side) -> true only while that side's blinker is in its "on" phase, draw(g, wheel)
+ -- `steer` is a normalized vehicle-turn direction; `wheel` = { x, y, radius }.
+-local TurnSignal = {}
+-TurnSignal.__index = TurnSignal
++local Component = require("src.interior.component")
++local TurnSignal = Component.extend("turn_signal", { status = "working", debug = false })
+ 
+ local BLINK_PERIOD = 0.7      -- seconds per full on/off cycle
+ local TILT_DEG = 45           -- match the shifter's full tilt range

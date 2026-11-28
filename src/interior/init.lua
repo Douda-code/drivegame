@@ -1,73 +1,127 @@
--- Interior façade. Shared layout and ordered component rendering.
+-- Interior façade. Builds every component, keeps the shared state table, and draws them in order.
+-- To add a component: write it with Component.extend (see component.lua), add it to
+-- Interior.new(), then add one line to ORDER. Draw order = list order (back to front).
 local Layout = require("src.interior.layout")
-local Dashboard = require("src.interior.dashboard")
+local Dashboard = require("src.interior.cabin.dashboard")
+local SunVisors = require("src.interior.cabin.sun_visors")
 local Speedometer = require("src.interior.gauges.speedometer")
 local RPM = require("src.interior.gauges.rpm")
 local Fuel = require("src.interior.gauges.fuel")
-local Wheel = require("src.interior.wheel")
+local Wheel = require("src.interior.controls.wheel")
+local ClimateControl = require("src.interior.controls.climate_control")
+local DashboardControls = require("src.interior.controls.dashboard_controls")
 local StickShift = require("src.interior.sticks.stick_shift")
 local TurnSignal = require("src.interior.sticks.turn_signal")
 local TurnIndicator = require("src.interior.sticks.turn_indicator")
 local DriveMode = require("src.interior.sticks.drive_mode")
-local TaxiMeter = require("src.interior.taxi_meter")
-local Radio = require("src.interior.radio")
-local SunVisors = require("src.interior.sun_visors")
-local CBRadio = require("src.interior.cb_radio")
-local Navigation = require("src.interior.navigation")
-local ClimateControl = require("src.interior.climate_control")
-local DashboardControls = require("src.interior.dashboard_controls")
+local ShiftIndicator = require("src.interior.sticks.shift_indicator")
+local TaxiMeter = require("src.interior.panels.taxi_meter")
+local Radio = require("src.interior.panels.radio")
+local CBRadio = require("src.interior.panels.cb_radio")
+local Navigation = require("src.interior.panels.navigation")
 
 local Interior = {}
 Interior.__index = Interior
 local STOPPED_SPEED = 1.5
 
+-- key = field in self.components, rect = key in layout.lua
+local ORDER = {
+  { key = "dashboard",         rect = "screen" },
+  { key = "sunVisors",         rect = "screen" },
+  { key = "cbRadio",           rect = "cbRadio" },
+  { key = "navigation",        rect = "navigation" },
+  { key = "speedometer",       rect = "gauge" },
+  { key = "rpm",               rect = "rpmGauge" },
+  { key = "fuel",              rect = "fuelGauge" },
+  { key = "turnIndicator",     rect = "turnIndicators" },
+  { key = "shifter",           rect = "wheel" },
+  { key = "turnSignal",        rect = "wheel" },
+  { key = "wheel",             rect = "wheel" },
+  { key = "shiftIndicator",    rect = "shiftIndicator" },
+  { key = "driveMode",         rect = "driveModeIndicator" },
+  { key = "climate",           rect = "climateControl" },
+  { key = "dashboardControls", rect = "dashboardControls" },
+  { key = "radio",             rect = "radio" },
+  { key = "taxiMeter",         rect = "taxiMeter" },
+}
+
 function Interior.new()
+  local shifter = StickShift.new("N")
+  local components = {
+    dashboard = Dashboard.new(),
+    sunVisors = SunVisors.new(),
+    cbRadio = CBRadio.new(),
+    navigation = Navigation.new(),
+    speedometer = Speedometer.new(),
+    rpm = RPM.new(),
+    fuel = Fuel.new(),
+    turnIndicator = TurnIndicator.new(),
+    shifter = shifter,
+    turnSignal = TurnSignal.new(),
+    wheel = Wheel.new(),
+    shiftIndicator = ShiftIndicator.new(shifter),
+    driveMode = DriveMode.new(),
+    climate = ClimateControl.new(),
+    dashboardControls = DashboardControls.new(),
+    radio = Radio.new(),
+    taxiMeter = TaxiMeter.new(),
+  }
   return setmetatable({
     t = 0,
     needle = 0,
     rpmNeedle = 0.08,
     wheelRotation = 0,
-    dashboard = Dashboard.new(),
-    wheel = Wheel.new(),
-    turnSignal = TurnSignal.new(),
-    shifter = StickShift.new("N"),
-    driveMode = DriveMode.new(),
-    sunVisors = SunVisors.new(),
     selectorMode = "A",
-    taxiMeter = TaxiMeter.new(),
+    debug = false,
+    components = components,
+    -- direct handles kept for callers and tests
+    dashboard = components.dashboard,
+    wheelPart = components.wheel,
+    turnSignal = components.turnSignal,
+    shifter = shifter,
+    driveMode = components.driveMode,
+    sunVisors = components.sunVisors,
+    taxiMeter = components.taxiMeter,
   }, Interior)
 end
 
+-- ---- input-facing API (called from main.lua) ----
 function Interior:toggleSelectorMode()
   self.selectorMode = (self.selectorMode == "A") and "M" or "A"
 end
 
 function Interior:shiftSelector(step)
-  if self.selectorMode == "M" then
-    self.shifter:shift(step)
-  end
+  if self.selectorMode == "M" then self.shifter:shift(step) end
 end
 
-function Interior:toggleTurnSignal(side)
-  self.turnSignal:toggle(side)
-end
-
-function Interior:toggleSunVisor(side)
-  self.sunVisors:toggle(side)
-end
+function Interior:toggleTurnSignal(side) self.turnSignal:toggle(side) end
+function Interior:toggleSunVisor(side) self.sunVisors:toggle(side) end
+function Interior:toggleDebug() self.debug = not self.debug end
 
 function Interior:driveState()
   return { mode = self.selectorMode, selector = self.shifter:gear() }
 end
 
-function Interior:mousepressed(x, y, button, w, h)
-  local layout = Layout.new(w, h)
-  return self.taxiMeter:mousepressed(x, y, button, layout.taxiMeter)
+function Interior:windshieldRect(w, h)
+  return Layout.new(w, h):windshield()
 end
 
-function Interior:windshieldRect(w, h)
-  local layout = Layout.new(w, h)
-  return layout:windshield()
+-- ---- shared state: the one table every component reads ----
+function Interior:buildState(car, layout)
+  return {
+    car = car,
+    layout = layout,
+    t = self.t,
+    speedNeedle = self.needle,
+    rpmNeedle = self.rpmNeedle,
+    fuel = car.fuel or 1,
+    steer = car.steer,
+    wheelRotation = self.wheelRotation,
+    mode = self.selectorMode,
+    gear = self.shifter:gear(),
+    signalLeft = self.turnSignal:isLit("left"),
+    signalRight = self.turnSignal:isLit("right"),
+  }
 end
 
 function Interior:update(dt, car)
@@ -77,8 +131,6 @@ function Interior:update(dt, car)
   self.wheelRotation = self.wheelRotation
     + (car.steer * 1.4 - self.wheelRotation) * (1 - math.exp(-10 * dt))
 
-  self.turnSignal:update(dt)
-  self.sunVisors:update(dt)
   if self.selectorMode == "A" then
     if car.speed > STOPPED_SPEED then
       self.shifter:setGear("P")
@@ -88,34 +140,51 @@ function Interior:update(dt, car)
       self.shifter:setGear("N")
     end
   end
-  self.shifter:update(dt)
-  self.taxiMeter:update(dt, car)
+
+  self.state = self:buildState(car)
+  for _, entry in ipairs(ORDER) do
+    self.components[entry.key]:update(dt, self.state)
+  end
+end
+
+function Interior:mousepressed(x, y, button, w, h)
+  if not self.state then return false end
+  local layout = Layout.new(w, h)
+  for i = #ORDER, 1, -1 do   -- front-most first
+    local entry = ORDER[i]
+    if self.components[entry.key]:mousepressed(x, y, button, layout[entry.rect], self.state) then
+      return true
+    end
+  end
+  return false
 end
 
 function Interior:draw(w, h, car)
   local layout = Layout.new(w, h)
   local g = love.graphics
+  local state = self:buildState(car, layout)
 
-  self.dashboard:draw(g, w, h, layout)
-  self.sunVisors:draw(g, layout)
-  CBRadio.draw(g, layout.cbRadio)
-  Navigation.draw(g, layout.navigation)
-  Speedometer.draw(g, layout.gauge, self.needle)
-  RPM.draw(g, layout.rpmGauge, self.rpmNeedle)
-  Fuel.draw(g, layout.fuelGauge, car.fuel or 1)
-  TurnIndicator.draw(g, layout.turnIndicators,
-    self.turnSignal:isLit("left"), self.turnSignal:isLit("right"))
-  self.shifter:draw(g, layout.wheel)
-  self.turnSignal:draw(g, layout.wheel)
-  self.wheel:draw(g, layout.wheel, self.wheelRotation)
-  self.shifter:drawIndicator(g, layout.shiftIndicator.x, layout.shiftIndicator.y, layout.shiftIndicator.size)
-  local mode = layout.driveModeIndicator
-  self.driveMode:draw(g, mode.x, mode.y, mode.size, self.selectorMode)
-  ClimateControl.draw(g, layout.climateControl)
-  DashboardControls.draw(g, layout.dashboardControls)
-  Radio.draw(g, layout.radio)
-  self.taxiMeter:draw(g, layout.taxiMeter)
+  for _, entry in ipairs(ORDER) do
+    self.components[entry.key]:render(g, layout[entry.rect], state)
+  end
+  if self.debug then self:drawDebug(g, layout) end
+  g.setColor(1, 1, 1)
+end
 
+-- F4 overlay: green = working, orange = placeholder.
+function Interior:drawDebug(g, layout)
+  g.setLineWidth(1)
+  for _, entry in ipairs(ORDER) do
+    local comp = self.components[entry.key]
+    if comp.debugOutline then
+      local x, y, bw, bh = comp:bounds(layout[entry.rect])
+      if x then
+        if comp.status == "working" then g.setColor(0.2, 1, 0.4, 0.9) else g.setColor(1, 0.6, 0.1, 0.9) end
+        g.rectangle("line", x, y, bw, bh)
+        g.print(comp.componentName .. " [" .. comp.status .. "]", x + 3, y + 2)
+      end
+    end
+  end
   g.setColor(1, 1, 1)
 end
 

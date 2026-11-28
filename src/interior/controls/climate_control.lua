@@ -1,5 +1,6 @@
 -- Compact lower-dashboard A/C panel with dials, vent louvers, and mode buttons.
-local ClimateControl = {}
+local Component = require("src.interior.component")
+local ClimateControl = Component.extend("climate_control", { skin = "climate_control", status = "placeholder" })
 
 local function drawDial(g, x, y, radius)
   g.setColor(0.025, 0.025, 0.03, 0.6)
@@ -14,7 +15,7 @@ local function drawDial(g, x, y, radius)
   g.line(x, y, x + radius * 0.25, y - radius * 0.48)
 end
 
-function ClimateControl.draw(g, panel)
+function ClimateControl:draw(g, panel, state)
   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
 
   g.setColor(0, 0, 0, 0.5)

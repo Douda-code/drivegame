@@ -1,8 +1,8 @@
 -- Steering wheel: thick matte-black retro 3-spoke wheel with a rounded hub pad.
 -- Look reference: old-school thick rim, chunky tapered spokes, bevelled center pad.
 -- Tweak the SPOKES table to change spoke count/angles (degrees, 0 = right, 90 = down).
-local Wheel = {}
-Wheel.__index = Wheel
+local Component = require("src.interior.component")
+local Wheel = Component.extend("wheel", { skin = "wheel", status = "working" })
 
 local SPOKES = {
   { angle = 25,  len = 0.94, hub = 0.30, rim = 0.18 },  -- right
@@ -52,7 +52,10 @@ local function drawHub(g, sr, ox, oy, color, grow)
 end
 
 -- wheel = { x, y, radius }, rotation in radians
-function Wheel:draw(g, wheel, rotation)
+function Wheel:skinRotation(state) return state.wheelRotation end
+
+function Wheel:draw(g, wheel, state)
+  local rotation = state.wheelRotation
   local sx, sy, sr = wheel.x, wheel.y, wheel.radius
   local rimW = sr * 0.12
 

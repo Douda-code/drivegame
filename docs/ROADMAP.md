@@ -33,3 +33,10 @@
 - [ ] Decide goal (see DESIGN open questions)
 - [ ] Audio: engine pitch by speed, ambient, radio
 - [ ] Menu / pause / settings
+
+## Interior cleanup (next)
+- [x] Shared component interface, shared state table, folder grouping, skin loader, F4 overlay
+- [ ] Move CB radio and nav screen off the windshield; rebalance the bottom-right stack (CB / FM / fare meter)
+- [ ] Fuel system on the car (drain with distance) so the fuel gauge means something
+- [ ] Make FM radio and A/C dials/sliders respond to the mouse
+- [ ] Turn arrows: bigger and brighter

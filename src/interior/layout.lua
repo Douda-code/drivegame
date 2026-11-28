@@ -21,6 +21,7 @@ function Layout.new(w, h)
   return setmetatable({
     w = w,
     h = h,
+    screen = { x = 0, y = 0, w = w, h = h },
     wheel = {
       x = wheelX,
       y = wheelY,

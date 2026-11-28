@@ -1,5 +1,6 @@
 -- Recessed speedometer rendering.
-local Speedometer = {}
+local Component = require("src.interior.component")
+local Speedometer = Component.extend("speedometer", { status = "working" })
 
 local function drawHousing(g, cx, cy, r)
   g.push()
@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
   g.circle("fill", cx, cy, r)
 end
 
-function Speedometer.draw(g, gauge, needle)
+function Speedometer:draw(g, gauge, state)
+  local needle = state.speedNeedle
   local cx, cy, r = gauge.x, gauge.y, gauge.radius
   drawHousing(g, cx, cy, r)
 

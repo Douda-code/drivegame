@@ -1,6 +1,6 @@
 -- Interactive dashboard fare meter with trip counters and three operating modes.
-local TaxiMeter = {}
-TaxiMeter.__index = TaxiMeter
+local Component = require("src.interior.component")
+local TaxiMeter = Component.extend("taxi_meter", { status = "working" })
 
 local BASE_FARE = 3.50
 local FARE_PER_UNIT = 0.25
@@ -64,7 +64,8 @@ function TaxiMeter:setMode(mode)
   self.mode = mode
 end
 
-function TaxiMeter:update(dt, car)
+function TaxiMeter:update(dt, state)
+  local car = state.car
   if self.mode == "off" then return end
 
   self.miles = self.miles + math.abs(car.speed) * dt / WORLD_UNITS_PER_MILE
@@ -92,7 +93,7 @@ function TaxiMeter:mousepressed(x, y, button, bounds)
   return false
 end
 
-function TaxiMeter:draw(g, bounds)
+function TaxiMeter:draw(g, bounds, state)
   local previousFont = g.getFont()
   local pad, statsH, buttons, fareBox = parts(bounds)
   local scale = math.max(0.65, math.min(1.2, bounds.h / 160))

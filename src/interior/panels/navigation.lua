@@ -1,7 +1,8 @@
 -- Small dash-mounted navigation unit with a simple route map and side buttons.
-local Navigation = {}
+local Component = require("src.interior.component")
+local Navigation = Component.extend("navigation", { skin = "navigation", status = "placeholder" })
 
-function Navigation.draw(g, unit)
+function Navigation:draw(g, unit, state)
   local x, y, w, h = unit.x, unit.y, unit.w, unit.h
   local buttonX = x + w * 0.84
   local buttonRadius = h * 0.075

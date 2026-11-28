@@ -3,8 +3,8 @@
 -- API: new(), set("left"|"right"|"off"), toggle("left"|"right"), side(), update(dt),
 --      isLit(side) -> true only while that side's blinker is in its "on" phase, draw(g, wheel)
 -- `steer` is a normalized vehicle-turn direction; `wheel` = { x, y, radius }.
-local TurnSignal = {}
-TurnSignal.__index = TurnSignal
+local Component = require("src.interior.component")
+local TurnSignal = Component.extend("turn_signal", { status = "working", debug = false })
 
 local BLINK_PERIOD = 0.7      -- seconds per full on/off cycle
 local TILT_DEG = 45           -- match the shifter's full tilt range

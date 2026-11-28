@@ -1,12 +1,13 @@
 -- Recessed A/M selector panel matching the automatic gear indicator.
-local DriveMode = {}
-DriveMode.__index = DriveMode
+local Component = require("src.interior.component")
+local DriveMode = Component.extend("drive_mode", { status = "working" })
 
 function DriveMode.new()
   return setmetatable({ fonts = {} }, DriveMode)
 end
 
-function DriveMode:draw(g, x, y, size, mode)
+function DriveMode:draw(g, rect, state)
+  local x, y, size, mode = rect.x, rect.y, rect.size, state.mode
   local font = self.fonts[size]
   if not font then font = love.graphics.newFont(size); self.fonts[size] = font end
   local previousFont = g.getFont()
@@ -46,6 +47,11 @@ function DriveMode:draw(g, x, y, size, mode)
   g.setLineWidth(1)
   g.setFont(previousFont)
   g.setColor(1, 1, 1)
+end
+
+function DriveMode:bounds(rect)
+  local size = rect.size
+  return rect.x, rect.y, size * 0.9 + size + size * 1.55, size * 2.55
 end
 
 return DriveMode

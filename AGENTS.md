@@ -13,10 +13,15 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax 
 - `conf.lua`         window config
 - `src/car.lua`      car physics + top-down sprite
 - `src/world.lua`    procedural city + fake-3D buildings
-- `src/interior/` modular interior overlay (layout, dashboard, wheel, gauge)
+- `src/interior/` the cab. `init.lua` (components + shared state + draw order), `layout.lua` (all positions),
+  `component.lua` (base class), `skin.lua` (optional PNG skins), and folders `cabin/` `gauges/` `controls/` `sticks/` `panels/`
 - `src/camera.lua`   follow cam
 - `assets/`          sprites/ audio/ fonts/ (placeholders are procedural shapes)
 - `docs/DESIGN.md` vision + decisions | `docs/ROADMAP.md` task list | `docs/LOG.md` handoff log
+
+## Controls
+W/A/S/D or arrows drive. M = auto/manual selector, Z/C = P/N/R in manual. Q/E = turn signals. V/B = sun visors.
+Mouse = taxi meter buttons. F3 = collision boxes, F4 = component overlay (green working / orange placeholder).
 
 ## Rules for any contributor
 1. Read `docs/ROADMAP.md` and the last 5 entries of `docs/LOG.md` before changing anything.
@@ -27,3 +32,4 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax 
 6. Targeted edits, don't rewrite whole files for small changes.
 7. Record decisions (and why) in `docs/DESIGN.md`.
 8. Style: 2-space indent, `local` everything, comments explain *why*.
+9. Interior parts follow the contract in `src/interior/component.lua` and are listed in `docs/INTERIOR_COMPONENTS.md`. Keep that table's status column honest (working vs placeholder).

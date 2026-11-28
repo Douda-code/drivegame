@@ -1,5 +1,6 @@
 -- Compact retro dashboard radio inspired by the reference image.
-local Radio = {}
+local Component = require("src.interior.component")
+local Radio = Component.extend("radio", { skin = "radio", status = "placeholder" })
 local fonts = {}
 
 local function font(size)
@@ -8,7 +9,7 @@ local function font(size)
   return fonts[rounded]
 end
 
-function Radio.draw(g, panel)
+function Radio:draw(g, panel, state)
   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
   local previousFont = g.getFont()
   local scale = math.min(w / 420, h / 82)

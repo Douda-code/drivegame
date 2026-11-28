@@ -2,8 +2,8 @@
 -- It does NOT rotate with the wheel. Draw it BEFORE the wheel so the rim passes in front.
 -- API: new(), gear(), setGear(name), shift(+1/-1), update(dt), draw(g, wheel), drawIndicator(g, x, y, size)
 -- `wheel` = { x, y, radius } (same table the wheel module uses).
-local Shifter = {}
-Shifter.__index = Shifter
+local Component = require("src.interior.component")
+local Shifter = Component.extend("stick_shift", { status = "working", debug = false })
 
 local GEARS = { "P", "N", "R" }
 

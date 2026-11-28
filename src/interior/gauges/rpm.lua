@@ -1,5 +1,6 @@
 -- RPM gauge rendering, kept separate so its scale can evolve independently.
-local RPM = {}
+local Component = require("src.interior.component")
+local RPM = Component.extend("rpm", { status = "working" })
 
 local function drawHousing(g, cx, cy, r)
   g.push()
@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
   g.circle("fill", cx, cy, r)
 end
 
-function RPM.draw(g, gauge, fill)
+function RPM:draw(g, gauge, state)
+  local fill = state.rpmNeedle
   local cx, cy, r = gauge.x, gauge.y, gauge.radius
   drawHousing(g, cx, cy, r)
 

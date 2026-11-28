@@ -1,5 +1,6 @@
 -- Decorative CB radio and hanging handset mounted below the left sun visor.
-local CBRadio = {}
+local Component = require("src.interior.component")
+local CBRadio = Component.extend("cb_radio", { skin = "cb_radio", status = "placeholder" })
 local fonts = {}
 
 local function font(size)
@@ -46,7 +47,7 @@ local function drawHandset(g, x, y, w, h)
   g.printf("CB", x, y + h * 0.76, w, "center")
 end
 
-function CBRadio.draw(g, panel)
+function CBRadio:draw(g, panel, state)
   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
   local micX, micY = panel.micX, panel.micY
   local micW, micH = panel.micW, panel.micH

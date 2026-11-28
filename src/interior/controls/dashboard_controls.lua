@@ -1,5 +1,6 @@
 -- Separate heat/air controls mounted directly to the lower dashboard.
-local DashboardControls = {}
+local Component = require("src.interior.component")
+local DashboardControls = Component.extend("dashboard_controls", { skin = "dashboard_controls", status = "placeholder" })
 
 local function drawRoller(g, x, y, radius)
   g.setColor(0.02, 0.02, 0.025, 0.65)
@@ -18,7 +19,7 @@ local function drawRoller(g, x, y, radius)
   g.circle("fill", x - radius * 0.15, y - radius * 0.16, radius * 0.2)
 end
 
-function DashboardControls.draw(g, panel)
+function DashboardControls:draw(g, panel, state)
   local x, y, w, h = panel.x, panel.y, panel.w, panel.h
 
   -- Rollers and slider tracks sit directly on the wood with no shared backing box.

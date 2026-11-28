@@ -58,6 +58,8 @@ function love.keypressed(k)
     love.event.quit()
   elseif k == "f3" then
     showCollisionDebug = not showCollisionDebug
+  elseif k == "f4" then
+    interior:toggleDebug()
   elseif k == "v" then
     interior:toggleSunVisor("left")
   elseif k == "b" then

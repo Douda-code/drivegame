@@ -1,5 +1,6 @@
 -- Compact fuel gauge for the center position between RPM and speed.
-local Fuel = {}
+local Component = require("src.interior.component")
+local Fuel = Component.extend("fuel", { status = "placeholder" }) -- car has no fuel yet: always full
 
 local function drawHousing(g, cx, cy, r)
   g.push()
@@ -16,7 +17,8 @@ local function drawHousing(g, cx, cy, r)
   g.circle("fill", cx, cy, r)
 end
 
-function Fuel.draw(g, gauge, level)
+function Fuel:draw(g, gauge, state)
+  local level = state.fuel
   local cx, cy, r = gauge.x, gauge.y, gauge.radius
   drawHousing(g, cx, cy, r)
 

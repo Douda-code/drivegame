@@ -1,5 +1,6 @@
 -- Paired dashboard arrows driven by the manual turn-signal state.
-local TurnIndicator = {}
+local Component = require("src.interior.component")
+local TurnIndicator = Component.extend("turn_indicator", { status = "working" })
 
 local function drawArrow(g, cx, cy, size, direction, lit)
   local shaft = size * 0.3
@@ -36,9 +37,14 @@ local function drawArrow(g, cx, cy, size, direction, lit)
   g.polygon("fill", points)
 end
 
-function TurnIndicator.draw(g, position, leftLit, rightLit)
+function TurnIndicator:draw(g, position, state)
+  local leftLit, rightLit = state.signalLeft, state.signalRight
   drawArrow(g, position.x - position.spacing, position.y, position.size, -1, leftLit)
   drawArrow(g, position.x + position.spacing, position.y, position.size, 1, rightLit)
+end
+
+function TurnIndicator:bounds(rect)
+  return rect.x - rect.spacing - rect.size, rect.y - rect.size, rect.spacing * 2 + rect.size * 2, rect.size * 2
 end
 
 return TurnIndicator

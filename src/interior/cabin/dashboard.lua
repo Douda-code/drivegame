@@ -1,6 +1,6 @@
 -- Dashboard structure, pillars, windshield frame, and rear-view mirror.
-local Dashboard = {}
-Dashboard.__index = Dashboard
+local Component = require("src.interior.component")
+local Dashboard = Component.extend("dashboard", { skin = "dash_base", status = "placeholder", debug = false })
 
 local function drawShadeBands(g, x, y, w, height, steps, top, bottom)
   local bandHeight = height / steps
@@ -53,7 +53,8 @@ function Dashboard:windshieldRect(layout)
   return layout:windshield()
 end
 
-function Dashboard:draw(g, w, h, layout)
+function Dashboard:draw(g, screen, state)
+  local w, h, layout = screen.w, screen.h, state.layout
   local clipX, wy, clipW, wh, topX, topW, bottomX, bottomW = layout:windshield()
   topX, topW = topX or clipX, topW or clipW
   bottomX, bottomW = bottomX or clipX, bottomW or clipW

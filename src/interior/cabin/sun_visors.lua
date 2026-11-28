@@ -1,6 +1,6 @@
 -- Paired roof visors fold straight down over the upper windshield when toggled.
-local SunVisors = {}
-SunVisors.__index = SunVisors
+local Component = require("src.interior.component")
+local SunVisors = Component.extend("sun_visors", { status = "working", debug = false })
 
 function SunVisors.new()
   return setmetatable({
@@ -52,7 +52,8 @@ local function drawVisor(g, x, hingeY, width, height, progress)
   g.pop()
 end
 
-function SunVisors:draw(g, layout)
+function SunVisors:draw(g, screen, state)
+  local layout = state.layout
   local topX, topY, topWidth = layout:windshield()
   local visorWidth = math.min(layout.w * 0.24, topWidth * 0.37)
   local visorHeight = math.max(24, layout.h * 0.10)
