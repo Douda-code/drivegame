@@ -58,6 +58,10 @@ function love.keypressed(k)
     love.event.quit()
   elseif k == "f3" then
     showCollisionDebug = not showCollisionDebug
+  elseif k == "v" then
+    interior:toggleSunVisor("left")
+  elseif k == "b" then
+    interior:toggleSunVisor("right")
   elseif k == "m" then
     interior:toggleSelectorMode()
   elseif k == "q" then
@@ -69,4 +73,9 @@ function love.keypressed(k)
   elseif k == "c" then
     interior:shiftSelector(1)
   end
+end
+
+function love.mousepressed(x, y, button)
+  local w, h = love.graphics.getDimensions()
+  interior:mousepressed(x, y, button, w, h)
 end

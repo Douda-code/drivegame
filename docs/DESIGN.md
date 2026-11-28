@@ -6,7 +6,7 @@ Small city driving game. Top-down world seen through a windshield; vivid stylize
 ## Decisions
 - Engine: LÖVE 11.5 (Lua). Text-only project, fast iteration, easy for AI to edit.
 - Buildings: fake-3D via parallax roofs (cheap, reads as 3D from above). Revisit if needed.
-- Windshield: expanded to 67.6% of screen height, 30% larger than the original 52% opening, with the dashboard barrier lowered proportionally.
+- Windshield: centered rectangular opening, widened to 72% of screen width with its top edge at 25% of screen height; the rear-view mirror hangs below the roof edge. The roof, pillars, and lower dash share one cabin material.
 - Camera: north-up, car rotates, slight look-ahead. Alternative: rotate world with car (try later).
 - Sidewalks: 36-pixel inset around every building block, twice the original width, keeps pedestrians separate from buildings.
 - Pedestrians: procedural and deterministic by city cell, with simple looping sidewalk movement and randomized colors/speeds.
@@ -21,6 +21,16 @@ Small city driving game. Top-down world seen through a windshield; vivid stylize
 - A matching A/M panel sits left of the wheel, aligned vertically with the P/N/R panel. The five-speed gearbox remains automatic. M switches only the P/N/R selector between movement-based automatic positioning and manual positioning; in manual mode Q moves the stick up and E moves it down. In M, W accelerates forward in P, backward in R, and does not propel the car in N; S brakes.
 - The shifter selects N below 1.5 speed units, P while moving forward, and R while reversing. Its stalk eases to 0° for N, −45° for P, and +45° for R.
 - Turn-signal stalk is manual: E toggles right (up 45°) and Q toggles left (down 45°); pressing the same key again cancels it. Z/C move the P/N/R selector up/down in M mode.
+- Paired left/right arrows sit above the fuel gauge and blink green for the active manual turn signal.
+- A clickable taxi meter sits on the right dashboard with time+distance, distance-only, and off buttons; it shows trip count, billed units, game-scaled miles, and fare. Fare starts at $3.50 and adds $0.25 per billing unit.
+- Dashboard components restore the active graphics font after drawing so the taxi meter's large fare font cannot enlarge later gauge labels.
+- Dashboard controls use a more compact layout to make room for a compact retro radio above the taxi meter on the right side.
+- Dark roof shading and inner-pillar bevels contrast with a warm brown lower dashboard that uses subtle procedural wood-grain bands.
+- Paired padded sun visors sit along the roof edge with same-color layered panels and a visible roof mounting bar; V folds the left visor and B folds the right visor straight down 90% of their height.
+- A compact CB radio sits on the upper-right dashboard beneath the right visor, with its handset on the outer edge and a coiled cord.
+- A small navigation unit with a route screen and side controls sits on the dash directly above the P/N/R selector.
+- A compact A/C panel sits along the lower dashboard between the steering wheel and passenger-side controls, with two dials, center louvers, and mode buttons.
+- Two rollers and three horizontal sliders sit directly on the lower-left dashboard without a shared backing box.
 - Both sticks pivot at the wheel center, rest horizontally in neutral, and extend beyond the rim.
 - Interior architecture: dashboard, wheel, gauge, and shared layout are separate modules under `src/interior/`, loaded through `src/interior/init.lua`.
 

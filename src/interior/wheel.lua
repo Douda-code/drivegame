@@ -54,7 +54,7 @@ end
 -- wheel = { x, y, radius }, rotation in radians
 function Wheel:draw(g, wheel, rotation)
   local sx, sy, sr = wheel.x, wheel.y, wheel.radius
-  local rimW = sr * 0.13
+  local rimW = sr * 0.12
 
   -- Drop shadow: fixed offset in screen space (light doesn't rotate with the wheel)
   g.push()

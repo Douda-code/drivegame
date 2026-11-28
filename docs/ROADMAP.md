@@ -15,7 +15,13 @@
 - [ ] Real art: dash texture, wheel sprite, gauge faces, glass reflections
 - [ ] Rain/dirt/glare overlay on windshield; wipers
 - [ ] Day/night + dashboard glow, headlight cone on world
-- [ ] Radio/UI widget on dash
+- [x] Radio/UI widget on dash
+- [x] Roof-mounted foldable sun visors
+- [x] CB radio and hanging handset on the right dashboard
+- [x] Small navigation unit above the P/N/R selector
+- [x] Lower-dashboard air-conditioning panel with dials, center vent, and mode buttons
+- [x] Two rollers and three sliders mounted directly on the lower dashboard
+- [ ] Explore a left door window with a side view of the world
 
 ## M3 World
 - [ ] Non-grid roads, intersections, traffic lights

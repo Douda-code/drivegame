@@ -9,9 +9,12 @@ end
 function DriveMode:draw(g, x, y, size, mode)
   local font = self.fonts[size]
   if not font then font = love.graphics.newFont(size); self.fonts[size] = font end
+  local previousFont = g.getFont()
+  g.setFont(font)
   local pad = size * 0.45
-  local step = size * 1.55
-  local width = pad * 2 + size + step
+  local slotStep = size * 1.55
+  local width = pad * 2 + size + slotStep
+  local labelStep = slotStep
   local height = size * 2.55
   local radius = size * 0.38
 
@@ -30,7 +33,7 @@ function DriveMode:draw(g, x, y, size, mode)
   local labels = { "A", "M" }
   for i, label in ipairs(labels) do
     local active = label == mode
-    local labelX = x + pad + (i - 1) * step + (size - font:getWidth(label)) / 2
+    local labelX = x + pad + (i - 1) * labelStep + (size - font:getWidth(label)) / 2
     if active then g.setColor(1, 0.75, 0.25) else g.setColor(0.5, 0.5, 0.5, 0.7) end
     g.print(label, labelX, y + pad)
     if active then
@@ -41,6 +44,7 @@ function DriveMode:draw(g, x, y, size, mode)
   end
 
   g.setLineWidth(1)
+  g.setFont(previousFont)
   g.setColor(1, 1, 1)
 end
 

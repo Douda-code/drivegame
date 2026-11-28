@@ -36,7 +36,7 @@ function Fuel.draw(g, gauge, level)
 
   g.setColor(0.7, 0.92, 0.75)
   g.setLineWidth(1)
-  g.print("FUEL", cx - r * 0.35, cy + r * 0.2, 0, 0.65, 0.65)
+  g.print("FUEL", cx - r * 0.4, cy + r * 0.2, 0, 0.75, 0.75)
 end
 
 return Fuel

@@ -27,7 +27,7 @@ function RPM.draw(g, gauge, fill)
            cx + math.cos(angle) * r * 0.95, cy + math.sin(angle) * r * 0.95)
     g.setColor(0.7, 0.75, 0.7, 0.9)
     g.print(tostring(i), cx + math.cos(angle) * r * 0.59 - r * 0.08,
-      cy + math.sin(angle) * r * 0.59 - 4, 0, 0.6, 0.6)
+      cy + math.sin(angle) * r * 0.59 - 4, 0, 0.7, 0.7)
   end
 
   local needleAngle = math.pi * 0.75 + math.max(0, math.min(1, fill or 0)) * math.pi * 1.5
@@ -39,7 +39,7 @@ function RPM.draw(g, gauge, fill)
 
   g.setColor(0.7, 0.92, 0.75)
   g.setLineWidth(1)
-  g.print("RPM", cx - r * 0.38, cy + r * 0.12)
+  g.print("RPM", cx - r * 0.43, cy + r * 0.12, 0, 0.8, 0.8)
 end
 
 return RPM
