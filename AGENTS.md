@@ -1,0 +1,29 @@
+# AGENTS.md — read this first (any AI model / human)
+
+Project: small top-down driving game in **LÖVE 11.5 (Lua)**.
+Core idea: world is seen from above *through the windshield of a car interior*.
+The interior (dashboard, wheel, gauges, mirror, pillars) is the main visual attraction:
+immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax roofs).
+
+## Run
+`love .` from repo root (install LÖVE 11.5 from love2d.org).
+
+## Layout
+- `main.lua`         wiring only, keep thin
+- `conf.lua`         window config
+- `src/car.lua`      car physics + top-down sprite
+- `src/world.lua`    procedural city + fake-3D buildings
+- `src/interior.lua` interior overlay (windshield rect, wheel, gauges)
+- `src/camera.lua`   follow cam
+- `assets/`          sprites/ audio/ fonts/ (placeholders are procedural shapes)
+- `docs/DESIGN.md` vision + decisions | `docs/ROADMAP.md` task list | `docs/LOG.md` handoff log
+
+## Rules for any contributor
+1. Read `docs/ROADMAP.md` and the last 5 entries of `docs/LOG.md` before changing anything.
+2. One task at a time. Pick the top unchecked item unless told otherwise.
+3. Small modules in `src/`, one responsibility each. No globals. `require("src.x")` style.
+4. Keep the game runnable at the end of every change. If you can't test, say so in the log.
+5. When done: tick the roadmap item and append a LOG entry (date, which model, what changed, what's next, known issues).
+6. Targeted edits, don't rewrite whole files for small changes.
+7. Record decisions (and why) in `docs/DESIGN.md`.
+8. Style: 2-space indent, `local` everything, comments explain *why*.
