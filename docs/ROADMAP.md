@@ -6,7 +6,8 @@
 
 ## M1 Feel
 - [ ] Car handling tuning (drift/slide, handbrake)
-- [ ] Building/car layering + collisions with buildings
+- [ ] Building/car layering
+- [x] Building/car collisions with buildings
 - [ ] Windshield stencil with curved shape
 
 ## M2 Interior (priority)
@@ -18,7 +19,8 @@
 
 ## M3 World
 - [ ] Non-grid roads, intersections, traffic lights
-- [ ] Traffic / pedestrians
+- [ ] Traffic
+- [x] Sidewalk pedestrians
 - [ ] Minimap on dash screen
 
 ## M4 Game loop

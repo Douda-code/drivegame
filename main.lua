@@ -1,10 +1,12 @@
 -- Entry point. Keep this thin: wiring only. Logic lives in src/.
-local Car      = require("src.car")
-local World    = require("src.world")
-local Interior = require("src.interior")
-local Camera   = require("src.camera")
+local Car         = require("src.car")
+local World       = require("src.world")
+local Interior    = require("src.interior.init")
+local Camera      = require("src.camera")
+local Pedestrians  = require("src.pedestrians")
 
-local car, world, interior, cam
+local car, world, interior, cam, pedestrians
+local showCollisionDebug = true
 
 function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
@@ -12,12 +14,15 @@ function love.load()
   world    = World.new()
   interior = Interior.new()
   cam      = Camera.new()
+  pedestrians = Pedestrians.new()
 end
 
 function love.update(dt)
-  car:update(dt, love.keyboard)
+  car:update(dt, love.keyboard, world)
   cam:follow(car, dt)
   interior:update(dt, car)
+  local w, h = love.graphics.getDimensions()
+  pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom)
 end
 
 function love.draw()
@@ -32,7 +37,12 @@ function love.draw()
   love.graphics.scale(cam.zoom)
   love.graphics.translate(-cam.x, -cam.y)
   world:draw(cam, ww / cam.zoom, wh / cam.zoom)
+  pedestrians:draw()
   car:draw()
+  if showCollisionDebug then
+    world:drawCollisionRects(cam, ww / cam.zoom, wh / cam.zoom)
+    car:drawCollision()
+  end
   love.graphics.pop()
   love.graphics.setScissor()
 
@@ -44,5 +54,9 @@ function love.draw()
 end
 
 function love.keypressed(k)
-  if k == "escape" then love.event.quit() end
+  if k == "escape" then
+    love.event.quit()
+  elseif k == "f3" then
+    showCollisionDebug = not showCollisionDebug
+  end
 end

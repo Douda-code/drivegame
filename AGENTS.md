@@ -13,7 +13,7 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax 
 - `conf.lua`         window config
 - `src/car.lua`      car physics + top-down sprite
 - `src/world.lua`    procedural city + fake-3D buildings
-- `src/interior.lua` interior overlay (windshield rect, wheel, gauges)
+- `src/interior/` modular interior overlay (layout, dashboard, wheel, gauge)
 - `src/camera.lua`   follow cam
 - `assets/`          sprites/ audio/ fonts/ (placeholders are procedural shapes)
 - `docs/DESIGN.md` vision + decisions | `docs/ROADMAP.md` task list | `docs/LOG.md` handoff log
