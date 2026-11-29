@@ -20,7 +20,7 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax 
 - `docs/DESIGN.md` vision + decisions | `docs/ROADMAP.md` task list | `docs/LOG.md` handoff log
 
 ## Controls
-W/A/S/D or arrows drive. M = auto/manual selector, Z/C = P/N/R in manual. Q/E = turn signals. V/B = sun visors. P = demo passengers in the mirror.
+W/A/S/D or arrows drive. M = auto/manual selector, Z/C = P/N/R in manual. Q/E = turn signals. V = driver sun visor. P = demo passengers in the mirror.
 Mouse = taxi meter buttons and the left switch bank (click to latch). F3 = collision boxes, F4 = component overlay (green working / orange placeholder).
 
 ## Rules for any contributor

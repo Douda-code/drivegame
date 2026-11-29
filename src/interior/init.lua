@@ -19,6 +19,7 @@ local TaxiMeter = require("src.interior.panels.taxi_meter")
 local Glovebox = require("src.interior.panels.glovebox")
 local Bays = require("src.interior.cabin.bays")
 local RearviewMirror = require("src.interior.cabin.rearview_mirror")
+local Wipers = require("src.interior.cabin.wipers")
 local ButtonBank = require("src.interior.controls.button_bank")
 local Radio = require("src.interior.panels.radio")
 local CBRadio = require("src.interior.panels.cb_radio")
@@ -30,6 +31,7 @@ local STOPPED_SPEED = 1.5
 
 -- key = field in self.components, rect = key in layout.lua
 local ORDER = {
+  { key = "wipers",            rect = "screen" },
   { key = "dashboard",         rect = "screen" },
   { key = "bays",              rect = "screen" },
   { key = "mirror",            rect = "mirror" },
@@ -56,6 +58,7 @@ local ORDER = {
 function Interior.new()
   local shifter = StickShift.new("N")
   local components = {
+    wipers = Wipers.new(),
     dashboard = Dashboard.new(),
     bays = Bays.new(),
     mirror = RearviewMirror.new(),

@@ -26,7 +26,7 @@ function Glovebox:draw(g, rect, state)
   g.setColor(1, 1, 1, 0.6);          g.circle("fill", kx - kr * 0.3, ky - kr * 0.3, kr * 0.25)
 
   -- oval cab badge
-  local bx, by, rx, ry = x + w * 0.5, y + h * 0.62, w * 0.30, h * 0.16
+  local bx, by, rx, ry = x + w * 0.5, y + h * 0.62, math.min(w * 0.30, h * 0.55), h * 0.16
   g.setColor(0, 0, 0, 0.45);         g.ellipse("fill", bx + 2, by + 3, rx + 2, ry + 2)
   g.setColor(0.86, 0.86, 0.80);      g.ellipse("fill", bx, by, rx, ry)
   g.setColor(0.82, 0.30, 0.18);      g.ellipse("fill", bx, by, rx * 0.92, ry * 0.86)

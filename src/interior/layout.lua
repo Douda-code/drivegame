@@ -6,7 +6,8 @@ Layout.__index = Layout
 
 local function windshieldGeometry(w, h)
   local top, bottom = h * 0.135, h * 0.625
-  return w * 0.14, top, w * 0.72, bottom - top
+  -- Wide, near wrap-around opening: only slim A-pillars on the sides, no dead space.
+  return w * 0.04, top, w * 0.92, bottom - top
 end
 
 local function inset(r, p)
@@ -14,7 +15,8 @@ local function inset(r, p)
 end
 
 function Layout.new(w, h)
-  local _, wy, _, wh = windshieldGeometry(w, h)
+  local wsX, wsY, wsW, wsH = windshieldGeometry(w, h)
+  local wy, wh = wsY, wsH
   local gap = h * 0.014
   local bayTop = wy + wh + gap
   local bayH = h - gap - bayTop
@@ -33,30 +35,36 @@ function Layout.new(w, h)
 
   -- Driver cluster: wheel, gauges (left of the hub so the shifter never crosses them), plates.
   local D = bays.driver
-  local wheelRadius = h * 0.235
+  local wheelRadius = h * 0.25
   local wheelX = D.x + D.w * 0.46
   local wheelY = bayTop + wheelRadius * 1.07 + h * 0.012
-  local speedRadius, fuelRadius, rpmRadius = h * 0.062, h * 0.026, h * 0.050
-  local gaugeGap = h * 0.018
-  local speedX = wheelX - wheelRadius * 0.07
-  local fuelX = speedX - speedRadius - fuelRadius - gaugeGap
-  local rpmX = fuelX - fuelRadius - rpmRadius - gaugeGap
-  local gaugeY = wheelY - wheelRadius * 0.52
+  -- Gauges sit symmetrically in the wheel's upper opening (between hub and rim):
+  -- speedo centred, rpm left, fuel right (kept clear of the shift lever's path).
+  local wr = wheelRadius
   local plateSize = math.max(12, math.floor(h * 0.022))
   local plateY = bayTop + pad + h * 0.004
 
   -- Center stack: nav (hero) over radio over A/C.
   local C = inner.center
-  local navH, radioH = C.h * 0.46, C.h * 0.25
+  local cbRowH, radioH = C.h * 0.36, C.h * 0.22
+  local cbW = C.w * 0.66
+  local cbH = math.min(cbRowH, cbW / 2.0)   -- keep the CB's original proportions
+  local micZoneX = C.x + cbW + rowGap
+  local micZoneW = C.x + C.w - micZoneX
 
   -- Taxi side: fare meter (hero) over glovebox.
   local T = inner.taxi
   local meterH = T.h * 0.44
-  local lowerY, lowerH = T.y + meterH + rowGap, T.h - meterH - rowGap
-  local cbW, micZone = T.w * 0.46, T.w * 0.15
-  local micX = T.x + cbW + rowGap
-  local cbH = math.min(lowerH, cbW / 2.0)   -- keep the CB's original proportions
-  local gloveX = micX + micZone + rowGap
+
+  -- GPS: bolted to the left wall (A-pillar) by a short arm. The unit is turned -90 degrees so its
+  -- mount side faces the wall; the arm length is measured in the unit's own (unrotated) frame.
+  local gpsW, gpsH, gpsTilt = w * 0.10, h * 0.13, -90
+  local ga = math.rad(gpsTilt)
+  local gpsBoxH = math.abs(gpsW * math.sin(ga)) + math.abs(gpsH * math.cos(ga))
+  local wallX = wsX * 0.55                       -- middle of the pillar strip
+  local gpsArm = gpsH * 0.30
+  local gpsCX = wallX + gpsArm + gpsH / 2
+  local gpsCY = wsY + wsH - h * 0.035 - gpsBoxH / 2
 
   -- Switch bay: button bank over sliders/rollers.
   local S = inner.switches
@@ -69,29 +77,34 @@ function Layout.new(w, h)
     bays = bays,
     bayInner = inner,
     wheel = { x = wheelX, y = wheelY, radius = wheelRadius },
-    gauge = { x = speedX, y = gaugeY, radius = speedRadius },
-    rpmGauge = { x = rpmX, y = gaugeY, radius = rpmRadius },
-    fuelGauge = { x = fuelX, y = gaugeY, radius = fuelRadius },
-    turnIndicators = {
-      x = fuelX, y = gaugeY - fuelRadius - h * 0.025, size = h * 0.014, spacing = h * 0.024,
-    },
+    gauge = { x = wheelX, y = wheelY - wr * 0.585, radius = wr * 0.265 },
+    rpmGauge = { x = wheelX - wr * 0.53, y = wheelY - wr * 0.46, radius = wr * 0.16 },
+    fuelGauge = { x = wheelX + wr * 0.50, y = wheelY - wr * 0.55, radius = wr * 0.125 },
+    -- turn arrows flank the top of the wheel, above the rim
+    turnIndicators = { x = wheelX, y = bayTop + h * 0.030, size = h * 0.022, spacing = wr * 0.55 },
     driveModeIndicator = { x = D.x + pad + w * 0.006, y = plateY, size = plateSize },
     shiftIndicator = { x = D.x + D.w - pad - plateSize * 5 - w * 0.004, y = plateY, size = plateSize },
-    navigation = { x = C.x, y = C.y, w = C.w, h = navH },
-    radio = { x = C.x, y = C.y + navH + rowGap, w = C.w, h = radioH },
+    -- GPS is bolted to the left wall, lower left of the windshield (hero screen).
+    navigation = {
+      x = gpsCX - gpsW / 2, y = gpsCY - gpsH / 2, w = gpsW, h = gpsH,
+      mount = "wall", armLength = gpsArm, tilt = gpsTilt,   -- tilt in degrees; negative = turned left
+    },
+    -- Center stack: CB (handset on its hook beside it), FM radio, A/C.
+    cbRadio = {
+      x = C.x, y = C.y + (cbRowH - cbH) / 2, w = cbW, h = cbH,
+      micX = micZoneX + micZoneW * 0.12, micY = C.y + cbRowH * 0.14,
+      micW = micZoneW * 0.76, micH = cbRowH * 0.72,
+    },
+    radio = { x = C.x, y = C.y + cbRowH + rowGap, w = C.w, h = radioH },
     climateControl = {
-      x = C.x, y = C.y + navH + radioH + rowGap * 2, w = C.w, h = C.h - navH - radioH - rowGap * 2,
+      x = C.x, y = C.y + cbRowH + radioH + rowGap * 2, w = C.w, h = C.h - cbRowH - radioH - rowGap * 2,
     },
     taxiMeter = { x = T.x, y = T.y, w = T.w, h = meterH },
-    glovebox = { x = gloveX, y = lowerY, w = T.x + T.w - gloveX, h = lowerH },
-    mirror = { x = w * 0.36, y = h * 0.016, w = w * 0.28, h = h * 0.105 },
+    glovebox = { x = T.x, y = T.y + meterH + rowGap, w = T.w, h = T.h - meterH - rowGap },
+    -- the mirror hangs in the air from the roof and covers part of the street
+    mirror = { x = w * 0.57, y = h * 0.115, w = w * 0.28, h = h * 0.18 },
     switches = { x = S.x, y = S.y, w = S.w, h = S.h - controlsH - rowGap },
     dashboardControls = { x = S.x, y = S.y + S.h - controlsH, w = S.w, h = controlsH },
-    -- CB sits in the taxi bay next to the glovebox; the handset hangs on its hook in between.
-    cbRadio = {
-      x = T.x, y = lowerY + (lowerH - cbH) / 2, w = cbW, h = cbH,
-      micX = micX + micZone * 0.1, micY = lowerY + lowerH * 0.22, micW = micZone * 0.8, micH = lowerH * 0.58,
-    },
   }, Layout)
 end
 

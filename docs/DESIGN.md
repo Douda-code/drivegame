@@ -46,11 +46,12 @@ Worn, analog, physical: a 1971 Checker cab interior with the density and tactile
 It is a taxi game (fare meter, trips, CB, navigation screen). Still open: what a "job" is and how the nav screen shows pickups.
 
 ## Cab layout (decided)
-- Roof strip 0-13.5%: big sun visors left/right and a **large rear-view mirror in the center**.
-- Windshield 13.5%-62.5% of screen height, kept clear. The street is the game; nothing opaque goes over it.
-- Dash 62.5%-100% is split into four framed bays, left to right: **switches** (left door side: button bank + sliders), **driver cluster** (wheel, gauges, stalks, A/M and P/N/R plates), **center stack** (nav = hero screen, radio, A/C), **taxi side** (fare meter = hero screen, CB radio with its handset, glovebox).
+- Roof strip 0-13.5%: big sun visors at the outer edges; the **rear-view mirror hangs in the air** on a long stem, is tall (0.18h) and overlaps the top of the glass by about 170px at 1080p, so it blocks part of the street, like a real car. It sits on the right (toward the middle of the car, as seen from the driver's seat). Only the **driver's sun visor** remains: big (0.46w x 0.20h), centered over the wheel.
+- Windshield 13.5%-62.5% of screen height and **92% of the width** (slim A-pillars only, no dead space on the sides). More city is visible left and right.
+- The **GPS is bolted to the left wall** (A-pillar) by a short arm and plate, lower left of the windshield. It is small and turned 90 degrees to the left (`tilt` in `layout.lua`; the wall mount assumes -90). Tandem **wipers** sweep over the glass when the WIPE switch is on and park along the bottom when off. It is the hero map screen and blocks a little street on purpose.
+- Dash 62.5%-100% is four framed bays, left to right: **switches** (left door side: button bank + sliders), **driver cluster** (wheel, gauges, stalks, A/M and P/N/R plates, turn arrows), **center stack** (CB radio with handset, FM radio, A/C), **taxi side** (fare meter = hero screen, glovebox).
+- Gauges sit **symmetrically in the wheel's upper opening**: speedo centered, rpm left, fuel right. The shift lever rests tilted up-right (P/N/R between -32 and -8 degrees) so it clears the fuel gauge and never lines up with the turn stalk.
 - All positions come from `layout.lua`; components never position themselves.
-- Gauges sit left of the wheel hub and the shifter rests tilted up-right so the lever never crosses them or lines up with the turn stalk.
 
 ## Rear-view mirror = story surface (decided)
 The mirror is big on purpose. Clients riding in the back seat appear in it as dark silhouettes (position left/center/right, a stable shape per client id: hat, long hair, cap or plain). This is where pickups, moods and small stories show up while you drive. API: `interior:setPassengers({ {id="mrs-k", seat="left"}, ... })`. Press **P** in game to cycle 0-3 demo passengers. Next: hook it to a real client/pickup system, add eye glints, reactions to driving, and per-client art through `skin.lua`.

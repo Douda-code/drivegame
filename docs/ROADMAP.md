@@ -44,7 +44,7 @@
 - [ ] Real effects for the switches: HEAD (headlight cones in the world), WIPE (wipers + rain), FAN/DEF (fog on the glass), HAZ (both blinkers), LOCK
 - [ ] CRT shader (scanlines/glow) on nav, fare display and radio display
 - [ ] Wear overlay (grain, scratches, vignette) and stencil labels on panels
-- [ ] Nav screen as a real city map with pickup points
+- [ ] GPS as a real city map with pickup points
 - [ ] Client/pickup system feeding the mirror (`interior:setPassengers`), plus reactions to driving
 - [ ] Retrofit older components to `palette.lua` / `draw_kit.lua`
 

@@ -1,11 +1,10 @@
--- Paired roof visors fold straight down over the upper windshield when toggled.
+-- Driver-side roof visor (the passenger visor was removed). Folds down over the glass when toggled.
 local Component = require("src.interior.component")
 local SunVisors = Component.extend("sun_visors", { status = "working", debug = false })
 
 function SunVisors.new()
   return setmetatable({
-    left = { down = false, progress = 0 },
-    right = { down = false, progress = 0 },
+    left = { down = false, progress = 0 },   -- the driver's visor; toggle("left")
   }, SunVisors)
 end
 
@@ -16,11 +15,9 @@ function SunVisors:toggle(side)
 end
 
 function SunVisors:update(dt)
-  local leftTarget = self.left.down and 1 or 0
-  local rightTarget = self.right.down and 1 or 0
+  local target = self.left.down and 1 or 0
   local blend = 1 - math.exp(-10 * dt)
-  self.left.progress = self.left.progress + (leftTarget - self.left.progress) * blend
-  self.right.progress = self.right.progress + (rightTarget - self.right.progress) * blend
+  self.left.progress = self.left.progress + (target - self.left.progress) * blend
 end
 
 local function drawVisor(g, x, hingeY, width, height, progress)
@@ -55,14 +52,12 @@ end
 function SunVisors:draw(g, screen, state)
   local layout = state.layout
   local topX, topY, topWidth = layout:windshield()
-  local visorWidth = layout.w * 0.17
-  local visorHeight = math.max(24, layout.h * 0.105)
-  local margin = layout.w * 0.005
-  local leftX = topX + margin
-  local rightX = topX + topWidth - margin - visorWidth
+  local visorWidth = layout.w * 0.46
+  local visorHeight = math.max(24, layout.h * 0.20)
+  -- centred over the driver (the wheel), kept inside the glass
+  local leftX = math.max(topX, layout.wheel.x - visorWidth / 2)
 
   drawVisor(g, leftX, topY, visorWidth, visorHeight, self.left.progress)
-  drawVisor(g, rightX, topY, visorWidth, visorHeight, self.right.progress)
   g.setColor(1, 1, 1)
 end
 

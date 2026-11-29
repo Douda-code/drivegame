@@ -64,8 +64,6 @@ function love.keypressed(k)
     interior:toggleDebug()
   elseif k == "v" then
     interior:toggleSunVisor("left")
-  elseif k == "b" then
-    interior:toggleSunVisor("right")
   elseif k == "m" then
     interior:toggleSelectorMode()
   elseif k == "q" then
