@@ -6,7 +6,9 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
 
 | Component | File | Status | Skin PNG | Missing |
 |---|---|---|---|---|
-| Dashboard, pillars, roof, mirror | `cabin/dashboard.lua` | placeholder | `dash_base` (full screen, transparent windshield hole) | real art; tied to windshield layout |
+| Bay bezels (4 dash bays) | `cabin/bays.lua` | placeholder | `bays` (later) | art: bezel/panel textures; labels |
+| Dashboard, pillars, roof | `cabin/dashboard.lua` | placeholder | `dash_base` (full screen, transparent windshield hole) | real art; tied to windshield layout |
+| Rear-view mirror (passenger silhouettes) | `cabin/rearview_mirror.lua` | working | none yet | no client system feeds it yet (P = demo); eye glints, reactions, per-client art |
 | Sun visors (V / B) | `cabin/sun_visors.lua` | working | none yet | art |
 | Speedometer | `gauges/speedometer.lua` | working | layered (face + needle) | art |
 | RPM gauge | `gauges/rpm.lua` | working | layered | art |
@@ -17,11 +19,13 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
 | P/N/R plate | `sticks/shift_indicator.lua` | working | none yet | art |
 | A/M plate (M toggles) | `sticks/drive_mode.lua` | working | none yet | art |
 | Steering wheel | `controls/wheel.lua` | working | `wheel` (rotates with steering) | art |
+| Switch bank (HEAD WIPE FAN DEF DOME RADIO HAZ LOCK) | `controls/button_bank.lua` | working | none yet | click latches + lamp; real effects only for RADIO (dims radio) and DOME (warm tint); the rest are lamp-only |
 | A/C unit | `controls/climate_control.lua` | placeholder | `climate_control` | dials/buttons do nothing |
 | Rollers + sliders | `controls/dashboard_controls.lua` | placeholder | `dashboard_controls` | not draggable; no effect |
 | FM radio | `panels/radio.lua` | placeholder | `radio` | no tuning, no audio |
-| CB radio + mic | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio; covers windshield |
-| Navigation screen | `panels/navigation.lua` | placeholder | `navigation` | route is fake; covers windshield |
+| CB radio + mic (taxi bay) | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio |
+| Navigation screen (hero) | `panels/navigation.lua` | placeholder | `navigation` | route is fake; should become the real city map + CRT look |
+| Glovebox + cab badge | `panels/glovebox.lua` | placeholder | `glovebox` | does not open |
 | Taxi fare meter (mouse) | `panels/taxi_meter.lua` | working | none yet | no passengers/trips in the world yet |
 
 ## Adding or changing a component
@@ -30,4 +34,4 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
 3. Add its rectangle to `layout.lua`, construct it in `Interior.new()`, add one line to `ORDER` in `init.lua`.
 4. Add a row above and a LOG entry.
 
-`state` (built each frame in `init.lua`): `car, layout, t, speedNeedle, rpmNeedle, fuel, steer, wheelRotation, mode, gear, signalLeft, signalRight`. Add new shared values there instead of passing extra arguments.
+`state` (built each frame in `init.lua`): `car, layout, switches, t, speedNeedle, rpmNeedle, fuel, steer, wheelRotation, mode, gear, signalLeft, signalRight`. Add new shared values there instead of passing extra arguments.

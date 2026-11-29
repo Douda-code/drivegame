@@ -1,4 +1,4 @@
--- Dashboard structure, pillars, windshield frame, and rear-view mirror.
+-- Dashboard structure, pillars and windshield frame. (The mirror is its own component now.)
 local Component = require("src.interior.component")
 local Dashboard = Component.extend("dashboard", { skin = "dash_base", status = "placeholder", debug = false })
 
@@ -91,25 +91,6 @@ function Dashboard:draw(g, screen, state)
   g.setColor(0.16, 0.16, 0.19)
   g.rectangle("fill", bottomX, bottomY - 6, bottomW, 10)
 
-  local mirrorW = math.min(w * 0.16, 160)
-  local mirrorH = math.max(20, h * 0.045)
-  local mirrorX = w / 2 - mirrorW / 2
-  local mirrorY = wy + h * 0.045
-
-  -- The stem visibly hangs the mirror from the lowered roof edge.
-  g.setColor(0.025, 0.025, 0.03)
-  g.rectangle("fill", w / 2 - 5, wy - 1, 10, mirrorY - wy + 4, 3, 3)
-  g.setColor(0.16, 0.16, 0.18)
-  g.rectangle("fill", w / 2 - 3, wy, 6, mirrorY - wy + 2, 2, 2)
-
-  g.setColor(0.025, 0.025, 0.03)
-  g.rectangle("fill", mirrorX + 4, mirrorY + 5, mirrorW, mirrorH, 8, 8)
-  g.setColor(0.05, 0.05, 0.06)
-  g.rectangle("fill", mirrorX, mirrorY, mirrorW, mirrorH, 8, 8)
-  g.setColor(0.25, 0.3, 0.38)
-  g.rectangle("fill", mirrorX + 5, mirrorY + 4, mirrorW - 10, mirrorH - 8, 5, 5)
-  g.setColor(0.55, 0.68, 0.72, 0.45)
-  g.line(mirrorX + 12, mirrorY + 7, mirrorX + mirrorW - 12, mirrorY + 7)
   g.setColor(1, 1, 1)
 end
 

@@ -76,6 +76,12 @@ function Radio:draw(g, panel, state)
       knobX + knobR * 0.12, y + h * 0.5 - knobR * 0.6)
   end
 
+  -- RADIO switch off: dim the whole unit
+  if state and state.switches and state.switches.radio == false then
+    g.setColor(0, 0, 0, 0.55)
+    g.rectangle("fill", x, y, w, h, 4, 4)
+  end
+
   g.setFont(previousFont)
   g.setColor(1, 1, 1)
 end

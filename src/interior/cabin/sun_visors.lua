@@ -55,9 +55,9 @@ end
 function SunVisors:draw(g, screen, state)
   local layout = state.layout
   local topX, topY, topWidth = layout:windshield()
-  local visorWidth = math.min(layout.w * 0.24, topWidth * 0.37)
-  local visorHeight = math.max(24, layout.h * 0.10)
-  local margin = layout.w * 0.025
+  local visorWidth = layout.w * 0.17
+  local visorHeight = math.max(24, layout.h * 0.105)
+  local margin = layout.w * 0.005
   local leftX = topX + margin
   local rightX = topX + topWidth - margin - visorWidth
 

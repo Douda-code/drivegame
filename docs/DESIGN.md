@@ -38,3 +38,20 @@ Small city driving game. Top-down world seen through a windshield; vivid stylize
 - Goal/loop? (delivery, time trial, free roam, chill?)
 - Art direction: flat vector, pixel, painterly?
 - Interior: fixed view or slight sway/parallax on turns?
+
+## Art direction (decided)
+Worn, analog, physical: a 1971 Checker cab interior with the density and tactile feel of HighFleet's cockpit panels (reference only, no copying). Desaturated gunmetal/olive with cream and amber accents (`src/interior/palette.lua`), one cold CRT glow for the hero screens, visible screws/seams/hazard stripes/stencil labels, wear and grime. No floating HUD: every readout is a physical thing in the cab. Procedural placeholders now; real textures later through `skin.lua`.
+
+## Game
+It is a taxi game (fare meter, trips, CB, navigation screen). Still open: what a "job" is and how the nav screen shows pickups.
+
+## Cab layout (decided)
+- Roof strip 0-13.5%: big sun visors left/right and a **large rear-view mirror in the center**.
+- Windshield 13.5%-62.5% of screen height, kept clear. The street is the game; nothing opaque goes over it.
+- Dash 62.5%-100% is split into four framed bays, left to right: **switches** (left door side: button bank + sliders), **driver cluster** (wheel, gauges, stalks, A/M and P/N/R plates), **center stack** (nav = hero screen, radio, A/C), **taxi side** (fare meter = hero screen, CB radio with its handset, glovebox).
+- All positions come from `layout.lua`; components never position themselves.
+- Gauges sit left of the wheel hub and the shifter rests tilted up-right so the lever never crosses them or lines up with the turn stalk.
+
+## Rear-view mirror = story surface (decided)
+The mirror is big on purpose. Clients riding in the back seat appear in it as dark silhouettes (position left/center/right, a stable shape per client id: hat, long hair, cap or plain). This is where pickups, moods and small stories show up while you drive. API: `interior:setPassengers({ {id="mrs-k", seat="left"}, ... })`. Press **P** in game to cycle 0-3 demo passengers. Next: hook it to a real client/pickup system, add eye glints, reactions to driving, and per-client art through `skin.lua`.
+

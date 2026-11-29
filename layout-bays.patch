@@ -1,0 +1,703 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index e0f86fa..ce6eb38 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -21,7 +21,7 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax
+ 
+ ## Controls
+ W/A/S/D or arrows drive. M = auto/manual selector, Z/C = P/N/R in manual. Q/E = turn signals. V/B = sun visors.
+-Mouse = taxi meter buttons. F3 = collision boxes, F4 = component overlay (green working / orange placeholder).
++Mouse = taxi meter buttons and the left switch bank (click to latch). F3 = collision boxes, F4 = component overlay (green working / orange placeholder).
+ 
+ ## Rules for any contributor
+ 1. Read `docs/ROADMAP.md` and the last 5 entries of `docs/LOG.md` before changing anything.
+diff --git a/docs/DESIGN.md b/docs/DESIGN.md
+index 2c8164c..c655f9f 100644
+--- a/docs/DESIGN.md
++++ b/docs/DESIGN.md
+@@ -38,3 +38,17 @@ Small city driving game. Top-down world seen through a windshield; vivid stylize
+ - Goal/loop? (delivery, time trial, free roam, chill?)
+ - Art direction: flat vector, pixel, painterly?
+ - Interior: fixed view or slight sway/parallax on turns?
++
++## Art direction (decided)
++Worn, analog, physical: a 1971 Checker cab interior with the density and tactile feel of HighFleet's cockpit panels (reference only, no copying). Desaturated gunmetal/olive with cream and amber accents (`src/interior/palette.lua`), one cold CRT glow for the hero screens, visible screws/seams/hazard stripes/stencil labels, wear and grime. No floating HUD: every readout is a physical thing in the cab. Procedural placeholders now; real textures later through `skin.lua`.
++
++## Game
++It is a taxi game (fare meter, trips, CB, navigation screen). Still open: what a "job" is and how the nav screen shows pickups.
++
++## Cab layout (decided)
++- Roof strip 0-10% (visors left/right, mirror, CB radio right of the mirror).
++- Windshield 10%-62.5% of screen height, kept clear. The street is the game; nothing opaque goes over it.
++- Dash 62.5%-100% is split into four framed bays, left to right: **switches** (left door side: button bank + sliders), **driver cluster** (wheel, gauges, stalks, A/M and P/N/R plates), **center stack** (nav = hero screen, radio, A/C), **taxi side** (fare meter = hero screen, glovebox).
++- All positions come from `layout.lua`; components never position themselves.
++- Gauges sit left of the wheel hub and the shifter rests tilted up-right so the lever never crosses them or lines up with the turn stalk.
++
+diff --git a/docs/INTERIOR_COMPONENTS.md b/docs/INTERIOR_COMPONENTS.md
+index cd07e9b..03fe281 100644
+--- a/docs/INTERIOR_COMPONENTS.md
++++ b/docs/INTERIOR_COMPONENTS.md
+@@ -6,6 +6,7 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
+ 
+ | Component | File | Status | Skin PNG | Missing |
+ |---|---|---|---|---|
++| Bay bezels (4 dash bays) | `cabin/bays.lua` | placeholder | `bays` (later) | art: bezel/panel textures; labels |
+ | Dashboard, pillars, roof, mirror | `cabin/dashboard.lua` | placeholder | `dash_base` (full screen, transparent windshield hole) | real art; tied to windshield layout |
+ | Sun visors (V / B) | `cabin/sun_visors.lua` | working | none yet | art |
+ | Speedometer | `gauges/speedometer.lua` | working | layered (face + needle) | art |
+@@ -17,11 +18,13 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
+ | P/N/R plate | `sticks/shift_indicator.lua` | working | none yet | art |
+ | A/M plate (M toggles) | `sticks/drive_mode.lua` | working | none yet | art |
+ | Steering wheel | `controls/wheel.lua` | working | `wheel` (rotates with steering) | art |
++| Switch bank (HEAD WIPE FAN DEF DOME RADIO HAZ LOCK) | `controls/button_bank.lua` | working | none yet | click latches + lamp; real effects only for RADIO (dims radio) and DOME (warm tint); the rest are lamp-only |
+ | A/C unit | `controls/climate_control.lua` | placeholder | `climate_control` | dials/buttons do nothing |
+ | Rollers + sliders | `controls/dashboard_controls.lua` | placeholder | `dashboard_controls` | not draggable; no effect |
+ | FM radio | `panels/radio.lua` | placeholder | `radio` | no tuning, no audio |
+-| CB radio + mic | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio; covers windshield |
+-| Navigation screen | `panels/navigation.lua` | placeholder | `navigation` | route is fake; covers windshield |
++| CB radio + mic (roof strip) | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio |
++| Navigation screen (hero) | `panels/navigation.lua` | placeholder | `navigation` | route is fake; should become the real city map + CRT look |
++| Glovebox + cab badge | `panels/glovebox.lua` | placeholder | `glovebox` | does not open |
+ | Taxi fare meter (mouse) | `panels/taxi_meter.lua` | working | none yet | no passengers/trips in the world yet |
+ 
+ ## Adding or changing a component
+@@ -30,4 +33,4 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
+ 3. Add its rectangle to `layout.lua`, construct it in `Interior.new()`, add one line to `ORDER` in `init.lua`.
+ 4. Add a row above and a LOG entry.
+ 
+-`state` (built each frame in `init.lua`): `car, layout, t, speedNeedle, rpmNeedle, fuel, steer, wheelRotation, mode, gear, signalLeft, signalRight`. Add new shared values there instead of passing extra arguments.
++`state` (built each frame in `init.lua`): `car, layout, switches, t, speedNeedle, rpmNeedle, fuel, steer, wheelRotation, mode, gear, signalLeft, signalRight`. Add new shared values there instead of passing extra arguments.
+diff --git a/docs/LOG.md b/docs/LOG.md
+index a05fed7..b63f70a 100644
+--- a/docs/LOG.md
++++ b/docs/LOG.md
+@@ -85,3 +85,4 @@
+ 2026-11-28 | Codex | Split the sun-visor state and animation so V toggles only the left visor and B toggles only the right. Not runtime-tested. Next: verify the independent controls in-game. Known issues: none confirmed.
+ 2026-11-28 | Codex | Removed the shared bezel/backing box from the lower-left roller-and-slider controls so the knobs and tracks sit directly on the wooden dashboard. Not runtime-tested. Next: check contrast and spacing in-game. Known issues: none confirmed.
+ 2026-11-28 | Claude | Refactored src/interior: every part now extends Component (new/update/draw/mousepressed) and reads one shared state table built in init.lua; draw order is a single ORDER list. Moved files into cabin/ gauges/ controls/ sticks/ panels/. Added skin.lua (assets/sprites/interior/<name>.png replaces procedural drawing when present), F4 component overlay, and docs/INTERIOR_COMPONENTS.md. Headless-tested with mocked love (syntax, 90 frames, taxi click, skin swap); not run in real LÖVE. Next: layout cleanup so CB and nav stop covering the windshield. Known issues: fuel gauge always full (car has no fuel); gauges/stick parts don't use skins yet (layered art).
++2026-11-28 | Claude | Layout rebuild: windshield moved up (10%-62.5%), dash split into four bays (switches / driver / center stack / taxi side) via layout.lua; new palette.lua + draw_kit.lua (screws, bezels, hazard stripes, lamps), cabin/bays.lua, controls/button_bank.lua (8 latching buttons; RADIO dims radio, DOME tints cab, others lamp-only), panels/glovebox.lua; CB moved to the roof strip; visors shrunk; gauges moved left of hub; shifter rests tilted up-right (no longer lines up with the stalk or crosses the speedo); collision debug now off by default (F3). Verified in real LÖVE 11.5 under xvfb (screenshots) and headless geometry checks at 4 resolutions. Next: switch effects, CRT shader, wear overlay, nav as real map.
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index cdba476..f48be6d 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -36,7 +36,14 @@
+ 
+ ## Interior cleanup (next)
+ - [x] Shared component interface, shared state table, folder grouping, skin loader, F4 overlay
+-- [ ] Move CB radio and nav screen off the windshield; rebalance the bottom-right stack (CB / FM / fare meter)
++- [x] Move CB radio and nav screen off the windshield; bays + new layout (see DESIGN.md)
++- [x] Switch bank (button bank) in the left bay
+ - [ ] Fuel system on the car (drain with distance) so the fuel gauge means something
+ - [ ] Make FM radio and A/C dials/sliders respond to the mouse
+ - [ ] Turn arrows: bigger and brighter
++- [ ] Real effects for the switches: HEAD (headlight cones in the world), WIPE (wipers + rain), FAN/DEF (fog on the glass), HAZ (both blinkers), LOCK
++- [ ] CRT shader (scanlines/glow) on nav, fare display and radio display
++- [ ] Wear overlay (grain, scratches, vignette) and stencil labels on panels
++- [ ] Nav screen as a real city map with pickup points
++- [ ] Retrofit older components to `palette.lua` / `draw_kit.lua`
++
+diff --git a/main.lua b/main.lua
+index 6c80327..c265041 100644
+--- a/main.lua
++++ b/main.lua
+@@ -6,7 +6,7 @@ local Camera      = require("src.camera")
+ local Pedestrians  = require("src.pedestrians")
+ 
+ local car, world, interior, cam, pedestrians
+-local showCollisionDebug = true
++local showCollisionDebug = false   -- F3 toggles the red collision boxes
+ 
+ function love.load()
+   love.graphics.setDefaultFilter("linear", "linear")
+diff --git a/src/interior/cabin/bays.lua b/src/interior/cabin/bays.lua
+new file mode 100644
+index 0000000..adbe04c
+--- /dev/null
++++ b/src/interior/cabin/bays.lua
+@@ -0,0 +1,23 @@
++-- Bezels for the four dash bays (switches / driver / center stack / taxi side).
++-- Drawn right after the dashboard so every component sits inside a framed bay.
++local Component = require("src.interior.component")
++local Kit = require("src.interior.draw_kit")
++
++local Bays = Component.extend("bays", { status = "placeholder", debug = false })
++
++function Bays:draw(g, screen, state)
++  local bays = state.layout.bays
++  Kit.bay(g, bays.switches)
++  Kit.bay(g, bays.driver)
++  Kit.bay(g, bays.center)
++  Kit.bay(g, bays.taxi)
++  -- hazard accent on the lower lip of the two outer bays
++  for _, key in ipairs({ "switches", "taxi" }) do
++    local b = bays[key]
++    local lip = math.max(4, state.layout.h * 0.005)
++    Kit.hazard(g, b.x + b.w * 0.12, b.y + b.h - lip * 2.1, b.w * 0.76, lip)
++  end
++  g.setColor(1, 1, 1)
++end
++
++return Bays
+diff --git a/src/interior/cabin/sun_visors.lua b/src/interior/cabin/sun_visors.lua
+index d625bce..02be4ab 100644
+--- a/src/interior/cabin/sun_visors.lua
++++ b/src/interior/cabin/sun_visors.lua
+@@ -55,9 +55,9 @@ end
+ function SunVisors:draw(g, screen, state)
+   local layout = state.layout
+   local topX, topY, topWidth = layout:windshield()
+-  local visorWidth = math.min(layout.w * 0.24, topWidth * 0.37)
+-  local visorHeight = math.max(24, layout.h * 0.10)
+-  local margin = layout.w * 0.025
++  local visorWidth = layout.w * 0.12
++  local visorHeight = math.max(24, layout.h * 0.075)
++  local margin = layout.w * 0.005
+   local leftX = topX + margin
+   local rightX = topX + topWidth - margin - visorWidth
+ 
+diff --git a/src/interior/controls/button_bank.lua b/src/interior/controls/button_bank.lua
+new file mode 100644
+index 0000000..9e3a853
+--- /dev/null
++++ b/src/interior/controls/button_bank.lua
+@@ -0,0 +1,90 @@
++-- Bank of latching push buttons with indicator lamps and stencil labels (left door-side switch bank).
++-- Click to toggle. `values[id]` is the live on/off table (exposed to everything as state.switches).
++-- Effects wired so far: RADIO dims the radio, DOME tints the cab. The rest only light their lamp.
++local Component = require("src.interior.component")
++local P = require("src.interior.palette")
++local Kit = require("src.interior.draw_kit")
++
++local ButtonBank = Component.extend("button_bank", { status = "working" })
++
++local COLS = 2
++local DEFAULT_DEFS = {
++  { id = "head",    label = "HEAD" },
++  { id = "wiper",   label = "WIPE" },
++  { id = "fan",     label = "FAN" },
++  { id = "defrost", label = "DEF" },
++  { id = "dome",    label = "DOME" },
++  { id = "radio",   label = "RADIO", on = true },
++  { id = "haz",     label = "HAZ" },
++  { id = "lock",    label = "LOCK", on = true },
++}
++
++function ButtonBank:init(defs)
++  self.defs = defs or DEFAULT_DEFS
++  self.values, self.travel = {}, {}
++  for _, d in ipairs(self.defs) do
++    self.values[d.id] = d.on or false
++    self.travel[d.id] = d.on and 1 or 0
++  end
++end
++
++local function cell(rect, index, count)
++  local rows = math.ceil(count / COLS)
++  local cw, ch = rect.w / COLS, rect.h / rows
++  local col, row = (index - 1) % COLS, math.floor((index - 1) / COLS)
++  return rect.x + col * cw, rect.y + row * ch, cw, ch
++end
++
++function ButtonBank:update(dt, state)
++  local k = 1 - math.exp(-24 * dt)
++  for _, d in ipairs(self.defs) do
++    local target = self.values[d.id] and 1 or 0
++    self.travel[d.id] = self.travel[d.id] + (target - self.travel[d.id]) * k
++  end
++end
++
++function ButtonBank:mousepressed(x, y, button, rect, state)
++  if button ~= 1 then return false end
++  for i, d in ipairs(self.defs) do
++    local cx, cy, cw, ch = cell(rect, i, #self.defs)
++    if x >= cx and x <= cx + cw and y >= cy and y <= cy + ch then
++      self.values[d.id] = not self.values[d.id]
++      return true
++    end
++  end
++  return false
++end
++
++function ButtonBank:draw(g, rect, state)
++  local count = #self.defs
++  local previous = g.getFont()
++  for i, d in ipairs(self.defs) do
++    local cx, cy, cw, ch = cell(rect, i, count)
++    local on, t = self.values[d.id], self.travel[d.id]
++    local bw, bh = cw * 0.66, ch * 0.40
++    local bx, by = cx + (cw - bw) / 2, cy + ch * 0.25
++    local depth = bh * 0.14
++
++    Kit.lamp(g, cx + cw / 2, cy + ch * 0.12, math.max(3, ch * 0.06), on, P.amber)
++
++    -- socket, visible side wall, then the cap that sinks when latched
++    g.setColor(0, 0, 0, 0.55)
++    g.rectangle("fill", bx - 2, by - 1, bw + 4, bh + depth + 3, 4, 4)
++    g.setColor(P.steel_dark)
++    g.rectangle("fill", bx, by + depth, bw, bh, 3, 3)
++    local capY = by + t * depth
++    local shade = on and 0.78 or 1.0
++    g.setColor(P.steel_light[1] * shade, P.steel_light[2] * shade, P.steel_light[3] * shade)
++    g.rectangle("fill", bx, capY, bw, bh, 3, 3)
++    g.setColor(1, 1, 1, on and 0.08 or 0.22)
++    g.line(bx + 3, capY + 1.5, bx + bw - 3, capY + 1.5)
++
++    g.setFont(Kit.font(ch * 0.17))
++    g.setColor(P.cream[1], P.cream[2], P.cream[3], 0.8)
++    g.printf(d.label, cx, cy + ch * 0.72, cw, "center")
++  end
++  g.setFont(previous)
++  g.setColor(1, 1, 1)
++end
++
++return ButtonBank
+diff --git a/src/interior/draw_kit.lua b/src/interior/draw_kit.lua
+new file mode 100644
+index 0000000..ac80069
+--- /dev/null
++++ b/src/interior/draw_kit.lua
+@@ -0,0 +1,73 @@
++-- Shared drawing helpers: screws, bezelled bays, hazard stripes, indicator lamps, cached fonts.
++local P = require("src.interior.palette")
++
++local Kit = {}
++local fonts = {}
++
++function Kit.font(size)
++  local key = math.max(8, math.floor(size))
++  if not fonts[key] then fonts[key] = love.graphics.newFont(key) end
++  return fonts[key]
++end
++
++function Kit.screw(g, x, y, r)
++  g.setColor(0, 0, 0, 0.5)
++  g.circle("fill", x + 1, y + 1.5, r)
++  g.setColor(P.steel_light)
++  g.circle("fill", x, y, r)
++  g.setColor(P.steel_dark)
++  g.setLineWidth(math.max(1, r * 0.35))
++  g.line(x - r * 0.6, y - r * 0.2, x + r * 0.6, y + r * 0.2)
++  g.setLineWidth(1)
++end
++
++-- Recessed panel bay: shadow, dark bezel, lighter backing, top highlight, four corner screws.
++function Kit.bay(g, rect)
++  local r = math.max(4, rect.h * 0.018)
++  local b = math.max(3, rect.h * 0.012)
++  g.setColor(0, 0, 0, 0.45)
++  g.rectangle("fill", rect.x + 3, rect.y + 4, rect.w, rect.h, r, r)
++  g.setColor(P.steel_dark)
++  g.rectangle("fill", rect.x, rect.y, rect.w, rect.h, r, r)
++  g.setColor(P.panel)
++  g.rectangle("fill", rect.x + b, rect.y + b, rect.w - 2 * b, rect.h - 2 * b, r * 0.7, r * 0.7)
++  g.setColor(P.steel_light[1], P.steel_light[2], P.steel_light[3], 0.45)
++  g.line(rect.x + r, rect.y + 1, rect.x + rect.w - r, rect.y + 1)
++  local sr, off = math.max(2, rect.h * 0.0045), math.max(6, rect.h * 0.016)
++  Kit.screw(g, rect.x + off, rect.y + off, sr)
++  Kit.screw(g, rect.x + rect.w - off, rect.y + off, sr)
++  Kit.screw(g, rect.x + off, rect.y + rect.h - off, sr)
++  Kit.screw(g, rect.x + rect.w - off, rect.y + rect.h - off, sr)
++end
++
++-- Yellow/black warning stripe clipped to its own rectangle.
++function Kit.hazard(g, x, y, w, h)
++  g.setScissor(x, y, w, h)
++  g.setColor(P.hazard_yellow)
++  g.rectangle("fill", x, y, w, h)
++  g.setColor(P.hazard_black)
++  local step = h * 1.6
++  for sx = x - h, x + w, step do
++    g.polygon("fill", sx, y + h, sx + step * 0.5, y + h, sx + step * 0.5 + h, y, sx + h, y)
++  end
++  g.setScissor()
++end
++
++function Kit.lamp(g, x, y, r, on, color)
++  color = color or P.amber
++  g.setColor(0, 0, 0, 0.6)
++  g.circle("fill", x, y + 1, r + 1.5)
++  if on then
++    g.setColor(color[1], color[2], color[3], 0.25)
++    g.circle("fill", x, y, r * 2.4)
++    g.setColor(color)
++    g.circle("fill", x, y, r)
++    g.setColor(1, 1, 1, 0.55)
++    g.circle("fill", x - r * 0.3, y - r * 0.3, r * 0.35)
++  else
++    g.setColor(P.amber_dim)
++    g.circle("fill", x, y, r)
++  end
++end
++
++return Kit
+diff --git a/src/interior/init.lua b/src/interior/init.lua
+index 3c496e6..4e00352 100644
+--- a/src/interior/init.lua
++++ b/src/interior/init.lua
+@@ -16,6 +16,9 @@ local TurnIndicator = require("src.interior.sticks.turn_indicator")
+ local DriveMode = require("src.interior.sticks.drive_mode")
+ local ShiftIndicator = require("src.interior.sticks.shift_indicator")
+ local TaxiMeter = require("src.interior.panels.taxi_meter")
++local Glovebox = require("src.interior.panels.glovebox")
++local Bays = require("src.interior.cabin.bays")
++local ButtonBank = require("src.interior.controls.button_bank")
+ local Radio = require("src.interior.panels.radio")
+ local CBRadio = require("src.interior.panels.cb_radio")
+ local Navigation = require("src.interior.panels.navigation")
+@@ -27,6 +30,7 @@ local STOPPED_SPEED = 1.5
+ -- key = field in self.components, rect = key in layout.lua
+ local ORDER = {
+   { key = "dashboard",         rect = "screen" },
++  { key = "bays",              rect = "screen" },
+   { key = "sunVisors",         rect = "screen" },
+   { key = "cbRadio",           rect = "cbRadio" },
+   { key = "navigation",        rect = "navigation" },
+@@ -39,9 +43,11 @@ local ORDER = {
+   { key = "wheel",             rect = "wheel" },
+   { key = "shiftIndicator",    rect = "shiftIndicator" },
+   { key = "driveMode",         rect = "driveModeIndicator" },
+-  { key = "climate",           rect = "climateControl" },
++  { key = "switches",          rect = "switches" },
+   { key = "dashboardControls", rect = "dashboardControls" },
++  { key = "climate",           rect = "climateControl" },
+   { key = "radio",             rect = "radio" },
++  { key = "glovebox",          rect = "glovebox" },
+   { key = "taxiMeter",         rect = "taxiMeter" },
+ }
+ 
+@@ -49,6 +55,9 @@ function Interior.new()
+   local shifter = StickShift.new("N")
+   local components = {
+     dashboard = Dashboard.new(),
++    bays = Bays.new(),
++    switches = ButtonBank.new(),
++    glovebox = Glovebox.new(),
+     sunVisors = SunVisors.new(),
+     cbRadio = CBRadio.new(),
+     navigation = Navigation.new(),
+@@ -82,6 +91,7 @@ function Interior.new()
+     driveMode = components.driveMode,
+     sunVisors = components.sunVisors,
+     taxiMeter = components.taxiMeter,
++    switches = components.switches.values,   -- live on/off table of the switch bank
+   }, Interior)
+ end
+ 
+@@ -121,6 +131,7 @@ function Interior:buildState(car, layout)
+     gear = self.shifter:gear(),
+     signalLeft = self.turnSignal:isLit("left"),
+     signalRight = self.turnSignal:isLit("right"),
++    switches = self.switches,
+   }
+ end
+ 
+@@ -167,6 +178,12 @@ function Interior:draw(w, h, car)
+   for _, entry in ipairs(ORDER) do
+     self.components[entry.key]:render(g, layout[entry.rect], state)
+   end
++  if self.switches.dome then   -- DOME switch: warm light on the roof and dash
++    local _, wy, _, wh = layout:windshield()
++    g.setColor(1, 0.82, 0.45, 0.10)
++    g.rectangle("fill", 0, 0, layout.w, wy)
++    g.rectangle("fill", 0, wy + wh, layout.w, layout.h - wy - wh)
++  end
+   if self.debug then self:drawDebug(g, layout) end
+   g.setColor(1, 1, 1)
+ end
+diff --git a/src/interior/layout.lua b/src/interior/layout.lua
+index aff7445..1a56725 100644
+--- a/src/interior/layout.lua
++++ b/src/interior/layout.lua
+@@ -1,116 +1,98 @@
+--- Shared interior geometry. Components receive positions from this module.
++-- Shared interior geometry. Everything is placed relative to the windshield and four dash BAYS:
++--   switches (left door side) | driver cluster | center stack | taxi side
++-- Components get rects from here; nothing else positions itself with raw screen percentages.
+ local Layout = {}
+ Layout.__index = Layout
+ 
++local function windshieldGeometry(w, h)
++  local top, bottom = h * 0.10, h * 0.625
++  return w * 0.14, top, w * 0.72, bottom - top
++end
++
++local function inset(r, p)
++  return { x = r.x + p, y = r.y + p, w = r.w - 2 * p, h = r.h - 2 * p }
++end
++
+ function Layout.new(w, h)
+-  local wheelRadius = h * 0.20
+-  local wheelX = w * 0.31
+-  local wheelY = h * 0.88
+-  local speedRadius = h * 0.065
+-  local fuelRadius = h * 0.028
+-  local rpmRadius = h * 0.052
+-  local gaugeGap = h * 0.025
+-  local speedX = wheelX + wheelRadius * 0.38
++  local _, wy, _, wh = windshieldGeometry(w, h)
++  local gap = h * 0.014
++  local bayTop = wy + wh + gap
++  local bayH = h - gap - bayTop
++  local pad = h * 0.012
++  local function bay(x0, x1) return { x = w * x0, y = bayTop, w = w * (x1 - x0), h = bayH } end
++
++  local bays = {
++    switches = bay(0.008, 0.118),
++    driver   = bay(0.125, 0.465),
++    center   = bay(0.472, 0.690),
++    taxi     = bay(0.697, 0.992),
++  }
++  local inner = {}
++  for key, rect in pairs(bays) do inner[key] = inset(rect, pad) end
++  local rowGap = h * 0.008
++
++  -- Driver cluster: wheel, gauges (left of the hub so the shifter never crosses them), plates.
++  local D = bays.driver
++  local wheelRadius = h * 0.235
++  local wheelX = D.x + D.w * 0.46
++  local wheelY = bayTop + wheelRadius * 1.07 + h * 0.012
++  local speedRadius, fuelRadius, rpmRadius = h * 0.062, h * 0.026, h * 0.050
++  local gaugeGap = h * 0.018
++  local speedX = wheelX - wheelRadius * 0.07
+   local fuelX = speedX - speedRadius - fuelRadius - gaugeGap
+   local rpmX = fuelX - fuelRadius - rpmRadius - gaugeGap
+-  local gaugeY = wheelY - wheelRadius * 0.42
+-  local shiftSize = math.max(12, math.floor(h * 0.025))
+-  local shiftX = wheelX + wheelRadius + h * 0.045
+-  local shiftY = wheelY - wheelRadius * 0.52
++  local gaugeY = wheelY - wheelRadius * 0.52
++  local plateSize = math.max(12, math.floor(h * 0.022))
++  local plateY = bayTop + pad + h * 0.004
++
++  -- Center stack: nav (hero) over radio over A/C.
++  local C = inner.center
++  local navH, radioH = C.h * 0.50, C.h * 0.20
++
++  -- Taxi side: fare meter (hero) over glovebox.
++  local T = inner.taxi
++  local meterH = T.h * 0.46
++
++  -- Switch bay: button bank over sliders/rollers.
++  local S = inner.switches
++  local controlsH = h * 0.09
+ 
+   return setmetatable({
+     w = w,
+     h = h,
+     screen = { x = 0, y = 0, w = w, h = h },
+-    wheel = {
+-      x = wheelX,
+-      y = wheelY,
+-      radius = wheelRadius,
+-    },
+-    gauge = {
+-      x = speedX,
+-      y = gaugeY,
+-      radius = speedRadius,
+-    },
+-    rpmGauge = {
+-      x = rpmX,
+-      y = gaugeY,
+-      radius = rpmRadius,
+-    },
+-    fuelGauge = {
+-      x = fuelX,
+-      y = gaugeY,
+-      radius = fuelRadius,
+-    },
++    bays = bays,
++    bayInner = inner,
++    wheel = { x = wheelX, y = wheelY, radius = wheelRadius },
++    gauge = { x = speedX, y = gaugeY, radius = speedRadius },
++    rpmGauge = { x = rpmX, y = gaugeY, radius = rpmRadius },
++    fuelGauge = { x = fuelX, y = gaugeY, radius = fuelRadius },
+     turnIndicators = {
+-      x = fuelX,
+-      y = gaugeY - fuelRadius - h * 0.025,
+-      size = h * 0.014,
+-      spacing = h * 0.024,
+-    },
+-    shiftIndicator = {
+-      x = shiftX,
+-      y = shiftY,
+-      size = shiftSize,
+-    },
+-    navigation = {
+-      x = shiftX,
+-      y = shiftY - shiftSize * 3.6 - h * 0.004,
+-      w = shiftSize * 5,
+-      h = shiftSize * 3.6,
++      x = fuelX, y = gaugeY - fuelRadius - h * 0.025, size = h * 0.014, spacing = h * 0.024,
+     },
++    driveModeIndicator = { x = D.x + pad + w * 0.006, y = plateY, size = plateSize },
++    shiftIndicator = { x = D.x + D.w - pad - plateSize * 5 - w * 0.004, y = plateY, size = plateSize },
++    navigation = { x = C.x, y = C.y, w = C.w, h = navH },
++    radio = { x = C.x, y = C.y + navH + rowGap, w = C.w, h = radioH },
+     climateControl = {
+-      x = w * 0.425,
+-      y = h * 0.90,
+-      w = w * 0.17,
+-      h = h * 0.09,
+-    },
+-    dashboardControls = {
+-      x = w * 0.02,
+-      y = h * 0.90,
+-      w = w * 0.15,
+-      h = h * 0.09,
+-    },
+-    driveModeIndicator = {
+-      x = math.max(8, wheelX - wheelRadius - h * 0.1),
+-      y = wheelY - wheelRadius * 0.52,
+-      size = math.max(12, math.floor(h * 0.025)),
+-    },
+-    taxiMeter = {
+-      x = w * 0.60,
+-      y = h * 0.88,
+-      w = w * 0.37,
+-      h = h * 0.10,
+-    },
+-    radio = {
+-      x = w * 0.60,
+-      y = h * 0.775,
+-      w = w * 0.37,
+-      h = h * 0.09,
++      x = C.x, y = C.y + navH + radioH + rowGap * 2, w = C.w, h = C.h - navH - radioH - rowGap * 2,
+     },
++    taxiMeter = { x = T.x, y = T.y, w = T.w, h = meterH },
++    glovebox = { x = T.x, y = T.y + meterH + rowGap, w = T.w, h = T.h - meterH - rowGap },
++    switches = { x = S.x, y = S.y, w = S.w, h = S.h - controlsH - rowGap },
++    dashboardControls = { x = S.x, y = S.y + S.h - controlsH, w = S.w, h = controlsH },
++    -- CB lives in the roof strip, right of the mirror; the handset hangs beside it.
+     cbRadio = {
+-      x = w * 0.62,
+-      y = h * 0.66,
+-      w = w * 0.22,
+-      h = h * 0.105,
+-      micX = w * 0.85,
+-      micY = h * 0.46,
+-      micW = w * 0.055,
+-      micH = h * 0.14,
++      x = w * 0.60, y = h * 0.012, w = w * 0.095, h = h * 0.078,
++      micX = w * 0.70, micY = h * 0.022, micW = w * 0.026, micH = h * 0.072,
+     },
+   }, Layout)
+ end
+ 
+ function Layout:windshield()
+-  local roofDrop = self.h * 0.15
+-  local windshieldTop = self.h * 0.10 + roofDrop
+-  local bottomY = self.h * 0.05 + roofDrop + self.h * 0.52 * 1.30 * 0.85
+-  local windshieldHeight = bottomY - windshieldTop
+-  -- Keep both edges aligned so the windshield opening reads as a rectangle.
+-  local topX, topWidth = self.w * 0.14, self.w * 0.72
+-  local bottomX, bottomWidth = topX, topWidth
+-  return topX, windshieldTop, topWidth, windshieldHeight,
+-    topX, topWidth, bottomX, bottomWidth
++  local x, top, width, height = windshieldGeometry(self.w, self.h)
++  -- Both edges stay aligned so the opening reads as a rectangle.
++  return x, top, width, height, x, width, x, width
+ end
+ 
+ return Layout
+diff --git a/src/interior/palette.lua b/src/interior/palette.lua
+new file mode 100644
+index 0000000..6d7dfa9
+--- /dev/null
++++ b/src/interior/palette.lua
+@@ -0,0 +1,18 @@
++-- One shared palette so every part of the cab reads as the same machine.
++-- Desaturated gunmetal/olive, cream and amber accents, a little warning red, one cold CRT glow.
++return {
++  steel_dark  = { 0.065, 0.070, 0.075 },
++  panel       = { 0.140, 0.150, 0.145 },
++  panel_light = { 0.215, 0.225, 0.210 },
++  steel_light = { 0.330, 0.340, 0.330 },
++  olive       = { 0.200, 0.220, 0.170 },
++  khaki       = { 0.460, 0.440, 0.340 },
++  cream       = { 0.860, 0.820, 0.680 },
++  amber       = { 1.000, 0.720, 0.250 },
++  amber_dim   = { 0.300, 0.200, 0.080 },
++  red         = { 0.780, 0.200, 0.160 },
++  green       = { 0.350, 0.850, 0.500 },
++  cyan        = { 0.450, 0.900, 0.950 },
++  hazard_yellow = { 0.820, 0.640, 0.140 },
++  hazard_black  = { 0.060, 0.060, 0.065 },
++}
+diff --git a/src/interior/panels/glovebox.lua b/src/interior/panels/glovebox.lua
+new file mode 100644
+index 0000000..c7667f0
+--- /dev/null
++++ b/src/interior/panels/glovebox.lua
+@@ -0,0 +1,41 @@
++-- Passenger-side glovebox door with a cab badge. Placeholder: does not open yet.
++local Component = require("src.interior.component")
++local P = require("src.interior.palette")
++local Kit = require("src.interior.draw_kit")
++
++local Glovebox = Component.extend("glovebox", { skin = "glovebox", status = "placeholder" })
++
++function Glovebox:draw(g, rect, state)
++  local x, y, w, h = rect.x, rect.y, rect.w, rect.h
++  local r = math.max(4, h * 0.05)
++
++  g.setColor(0, 0, 0, 0.5)
++  g.rectangle("fill", x + 3, y + 4, w, h, r, r)
++  g.setColor(P.steel_dark)
++  g.rectangle("fill", x, y, w, h, r, r)
++  g.setColor(P.panel_light)
++  g.rectangle("fill", x + 4, y + 4, w - 8, h - 8, r * 0.7, r * 0.7)
++  g.setColor(P.steel_dark[1], P.steel_dark[2], P.steel_dark[3], 0.8)
++  g.rectangle("line", x + w * 0.04, y + h * 0.08, w * 0.92, h * 0.84, r * 0.5, r * 0.5)
++
++  -- chrome push knob
++  local kx, ky, kr = x + w * 0.88, y + h * 0.2, h * 0.07
++  g.setColor(0, 0, 0, 0.5);          g.circle("fill", kx + 2, ky + 3, kr + 2)
++  g.setColor(P.steel_light);         g.circle("fill", kx, ky, kr + 1)
++  g.setColor(0.75, 0.76, 0.78);      g.circle("fill", kx, ky, kr - 2)
++  g.setColor(1, 1, 1, 0.6);          g.circle("fill", kx - kr * 0.3, ky - kr * 0.3, kr * 0.25)
++
++  -- oval cab badge
++  local bx, by, rx, ry = x + w * 0.5, y + h * 0.62, w * 0.2, h * 0.17
++  g.setColor(0, 0, 0, 0.45);         g.ellipse("fill", bx + 2, by + 3, rx + 2, ry + 2)
++  g.setColor(0.86, 0.86, 0.80);      g.ellipse("fill", bx, by, rx, ry)
++  g.setColor(0.82, 0.30, 0.18);      g.ellipse("fill", bx, by, rx * 0.92, ry * 0.86)
++  local previous = g.getFont()
++  g.setFont(Kit.font(ry * 0.85))
++  g.setColor(0.96, 0.93, 0.85)
++  g.printf("CITY CAB", bx - rx, by - ry * 0.4, rx * 2, "center")
++  g.setFont(previous)
++  g.setColor(1, 1, 1)
++end
++
++return Glovebox
+diff --git a/src/interior/panels/radio.lua b/src/interior/panels/radio.lua
+index c317268..5cd7c6a 100644
+--- a/src/interior/panels/radio.lua
++++ b/src/interior/panels/radio.lua
+@@ -76,6 +76,12 @@ function Radio:draw(g, panel, state)
+       knobX + knobR * 0.12, y + h * 0.5 - knobR * 0.6)
+   end
+ 
++  -- RADIO switch off: dim the whole unit
++  if state and state.switches and state.switches.radio == false then
++    g.setColor(0, 0, 0, 0.55)
++    g.rectangle("fill", x, y, w, h, 4, 4)
++  end
++
+   g.setFont(previousFont)
+   g.setColor(1, 1, 1)
+ end
+diff --git a/src/interior/sticks/stick_shift.lua b/src/interior/sticks/stick_shift.lua
+index b3a599c..4717cce 100644
+--- a/src/interior/sticks/stick_shift.lua
++++ b/src/interior/sticks/stick_shift.lua
+@@ -58,7 +58,8 @@ end
+ function Shifter:draw(g, wheel)
+   local r = wheel.radius
+   local px, py = wheel.x, wheel.y
+-  local angle = self.swing * math.rad(45) -- P points down-right, N is level, R points up-right.
++  -- Lever rests tilted up-right so it never lines up with the left turn stalk: P steepest, R nearly level.
++  local angle = math.rad(-32) + self.swing * math.rad(22)
+   local len = r * 1.18 -- The knob clears the rim with a little extra reach.
+   local dx, dy = math.cos(angle), math.sin(angle)
+   local ex, ey = px + dx * len, py + dy * len

@@ -6,7 +6,7 @@ local Camera      = require("src.camera")
 local Pedestrians  = require("src.pedestrians")
 
 local car, world, interior, cam, pedestrians
-local showCollisionDebug = true
+local showCollisionDebug = false   -- F3 toggles the red collision boxes
 
 function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
@@ -58,6 +58,8 @@ function love.keypressed(k)
     love.event.quit()
   elseif k == "f3" then
     showCollisionDebug = not showCollisionDebug
+  elseif k == "p" then
+    interior:cycleDemoPassengers()   -- demo: 0-3 silhouettes in the mirror
   elseif k == "f4" then
     interior:toggleDebug()
   elseif k == "v" then

@@ -16,6 +16,10 @@ local TurnIndicator = require("src.interior.sticks.turn_indicator")
 local DriveMode = require("src.interior.sticks.drive_mode")
 local ShiftIndicator = require("src.interior.sticks.shift_indicator")
 local TaxiMeter = require("src.interior.panels.taxi_meter")
+local Glovebox = require("src.interior.panels.glovebox")
+local Bays = require("src.interior.cabin.bays")
+local RearviewMirror = require("src.interior.cabin.rearview_mirror")
+local ButtonBank = require("src.interior.controls.button_bank")
 local Radio = require("src.interior.panels.radio")
 local CBRadio = require("src.interior.panels.cb_radio")
 local Navigation = require("src.interior.panels.navigation")
@@ -27,6 +31,8 @@ local STOPPED_SPEED = 1.5
 -- key = field in self.components, rect = key in layout.lua
 local ORDER = {
   { key = "dashboard",         rect = "screen" },
+  { key = "bays",              rect = "screen" },
+  { key = "mirror",            rect = "mirror" },
   { key = "sunVisors",         rect = "screen" },
   { key = "cbRadio",           rect = "cbRadio" },
   { key = "navigation",        rect = "navigation" },
@@ -39,9 +45,11 @@ local ORDER = {
   { key = "wheel",             rect = "wheel" },
   { key = "shiftIndicator",    rect = "shiftIndicator" },
   { key = "driveMode",         rect = "driveModeIndicator" },
-  { key = "climate",           rect = "climateControl" },
+  { key = "switches",          rect = "switches" },
   { key = "dashboardControls", rect = "dashboardControls" },
+  { key = "climate",           rect = "climateControl" },
   { key = "radio",             rect = "radio" },
+  { key = "glovebox",          rect = "glovebox" },
   { key = "taxiMeter",         rect = "taxiMeter" },
 }
 
@@ -49,6 +57,10 @@ function Interior.new()
   local shifter = StickShift.new("N")
   local components = {
     dashboard = Dashboard.new(),
+    bays = Bays.new(),
+    mirror = RearviewMirror.new(),
+    switches = ButtonBank.new(),
+    glovebox = Glovebox.new(),
     sunVisors = SunVisors.new(),
     cbRadio = CBRadio.new(),
     navigation = Navigation.new(),
@@ -82,6 +94,7 @@ function Interior.new()
     driveMode = components.driveMode,
     sunVisors = components.sunVisors,
     taxiMeter = components.taxiMeter,
+    switches = components.switches.values,   -- live on/off table of the switch bank
   }, Interior)
 end
 
@@ -97,6 +110,11 @@ end
 function Interior:toggleTurnSignal(side) self.turnSignal:toggle(side) end
 function Interior:toggleSunVisor(side) self.sunVisors:toggle(side) end
 function Interior:toggleDebug() self.debug = not self.debug end
+
+-- Clients riding in the back seat show up as silhouettes in the mirror.
+-- list = { { id = "mrs-k", seat = "left" | "center" | "right" }, ... }
+function Interior:setPassengers(list) self.components.mirror:setPassengers(list) end
+function Interior:cycleDemoPassengers() return self.components.mirror:cycleDemo() end
 
 function Interior:driveState()
   return { mode = self.selectorMode, selector = self.shifter:gear() }
@@ -121,6 +139,7 @@ function Interior:buildState(car, layout)
     gear = self.shifter:gear(),
     signalLeft = self.turnSignal:isLit("left"),
     signalRight = self.turnSignal:isLit("right"),
+    switches = self.switches,
   }
 end
 
@@ -166,6 +185,12 @@ function Interior:draw(w, h, car)
 
   for _, entry in ipairs(ORDER) do
     self.components[entry.key]:render(g, layout[entry.rect], state)
+  end
+  if self.switches.dome then   -- DOME switch: warm light on the roof and dash
+    local _, wy, _, wh = layout:windshield()
+    g.setColor(1, 0.82, 0.45, 0.10)
+    g.rectangle("fill", 0, 0, layout.w, wy)
+    g.rectangle("fill", 0, wy + wh, layout.w, layout.h - wy - wh)
   end
   if self.debug then self:drawDebug(g, layout) end
   g.setColor(1, 1, 1)

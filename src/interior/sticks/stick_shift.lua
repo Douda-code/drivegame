@@ -58,7 +58,8 @@ end
 function Shifter:draw(g, wheel)
   local r = wheel.radius
   local px, py = wheel.x, wheel.y
-  local angle = self.swing * math.rad(45) -- P points down-right, N is level, R points up-right.
+  -- Lever rests tilted up-right so it never lines up with the left turn stalk: P steepest, R nearly level.
+  local angle = math.rad(-32) + self.swing * math.rad(22)
   local len = r * 1.18 -- The knob clears the rim with a little extra reach.
   local dx, dy = math.cos(angle), math.sin(angle)
   local ex, ey = px + dx * len, py + dy * len

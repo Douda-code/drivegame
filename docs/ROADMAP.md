@@ -36,7 +36,15 @@
 
 ## Interior cleanup (next)
 - [x] Shared component interface, shared state table, folder grouping, skin loader, F4 overlay
-- [ ] Move CB radio and nav screen off the windshield; rebalance the bottom-right stack (CB / FM / fare meter)
+- [x] Move CB radio and nav screen off the windshield; bays + new layout (see DESIGN.md)
+- [x] Switch bank (button bank) in the left bay
 - [ ] Fuel system on the car (drain with distance) so the fuel gauge means something
 - [ ] Make FM radio and A/C dials/sliders respond to the mouse
 - [ ] Turn arrows: bigger and brighter
+- [ ] Real effects for the switches: HEAD (headlight cones in the world), WIPE (wipers + rain), FAN/DEF (fog on the glass), HAZ (both blinkers), LOCK
+- [ ] CRT shader (scanlines/glow) on nav, fare display and radio display
+- [ ] Wear overlay (grain, scratches, vignette) and stencil labels on panels
+- [ ] Nav screen as a real city map with pickup points
+- [ ] Client/pickup system feeding the mirror (`interior:setPassengers`), plus reactions to driving
+- [ ] Retrofit older components to `palette.lua` / `draw_kit.lua`
+
