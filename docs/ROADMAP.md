@@ -48,3 +48,12 @@
 - [ ] Client/pickup system feeding the mirror (`interior:setPassengers`), plus reactions to driving
 - [ ] Retrofit older components to `palette.lua` / `draw_kit.lua`
 
+## World (see docs/WORLD.md)
+- [x] Data-driven NYC-inspired map: 5 boroughs + NJ/Long Island, rivers, 9 bridges, parks, woods, avenues/streets/alleys
+- [x] Two-pass rendering (cars/people under tall buildings), terrain + building collision
+- [ ] Traffic lights and signs at intersections
+- [ ] Light traffic on the lane graph (stop at signals, keep distance)
+- [ ] Pedestrians use crosswalks and walk signals
+- [ ] Street names/addresses and GPS routing on the road graph
+- [ ] Skyline detail, night lighting, weather
+

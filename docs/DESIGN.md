@@ -56,3 +56,6 @@ It is a taxi game (fare meter, trips, CB, navigation screen). Still open: what a
 ## Rear-view mirror = story surface (decided)
 The mirror is big on purpose. Clients riding in the back seat appear in it as dark silhouettes (position left/center/right, a stable shape per client id: hat, long hair, cap or plain). This is where pickups, moods and small stories show up while you drive. API: `interior:setPassengers({ {id="mrs-k", seat="left"}, ... })`. Press **P** in game to cycle 0-3 demo passengers. Next: hook it to a real client/pickup system, add eye glints, reactions to driving, and per-client art through `skin.lua`.
 
+## The city (decided)
+New York inspired, five boroughs as districts (Manhattan, Bronx, Brooklyn, Queens, Staten Island) plus New Jersey and Long Island at the edges, separated by rivers and joined by bridges. High-rises in Manhattan, brownstones in Brooklyn, low-rise Queens, houses and woods on Staten Island. Avenues (multi-lane) and streets on a grid, alleys through some blocks, parks and forest. Taxi game first; traffic, signs and crosswalks come next. Details in `docs/WORLD.md`.
+

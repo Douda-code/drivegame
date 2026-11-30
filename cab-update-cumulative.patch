@@ -1,0 +1,1260 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 53076e8..3d3fc93 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -12,7 +12,7 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax
+ - `main.lua`         wiring only, keep thin
+ - `conf.lua`         window config
+ - `src/car.lua`      car physics + top-down sprite
+-- `src/world.lua`    procedural city + fake-3D buildings
++- `src/world/`       the city: `map_data.lua` (ASCII map, edit this), `grid.lua` (roads/blocks/lots/queries), `render.lua` (ground + skyline passes), `init.lua` (facade). See `docs/WORLD.md`
+ - `src/interior/` the cab. `init.lua` (components + shared state + draw order), `layout.lua` (all positions),
+   `component.lua` (base class), `skin.lua` (optional PNG skins), and folders `cabin/` `gauges/` `controls/` `sticks/` `panels/`
+ - `src/camera.lua`   follow cam
+diff --git a/docs/DESIGN.md b/docs/DESIGN.md
+index b273ec0..6a09115 100644
+--- a/docs/DESIGN.md
++++ b/docs/DESIGN.md
+@@ -56,3 +56,6 @@ It is a taxi game (fare meter, trips, CB, navigation screen). Still open: what a
+ ## Rear-view mirror = story surface (decided)
+ The mirror is big on purpose. Clients riding in the back seat appear in it as dark silhouettes (position left/center/right, a stable shape per client id: hat, long hair, cap or plain). This is where pickups, moods and small stories show up while you drive. API: `interior:setPassengers({ {id="mrs-k", seat="left"}, ... })`. Press **P** in game to cycle 0-3 demo passengers. Next: hook it to a real client/pickup system, add eye glints, reactions to driving, and per-client art through `skin.lua`.
+ 
++## The city (decided)
++New York inspired, five boroughs as districts (Manhattan, Bronx, Brooklyn, Queens, Staten Island) plus New Jersey and Long Island at the edges, separated by rivers and joined by bridges. High-rises in Manhattan, brownstones in Brooklyn, low-rise Queens, houses and woods on Staten Island. Avenues (multi-lane) and streets on a grid, alleys through some blocks, parks and forest. Taxi game first; traffic, signs and crosswalks come next. Details in `docs/WORLD.md`.
++
+diff --git a/docs/LOG.md b/docs/LOG.md
+index 269128b..d921390 100644
+--- a/docs/LOG.md
++++ b/docs/LOG.md
+@@ -92,3 +92,4 @@
+ 2026-11-29 | Claude | GPS assembly (cup, arm, unit) turned 45 degrees to the left via layout.navigation.tilt (placed by its rotated bounding box, bounds/skin rotation handled in navigation.lua); mirror taller again (0.18h, hangs ~173px into the glass); added cabin/wipers.lua: tandem wipers driven by the WIPE switch (finish the sweep, then park), drawn before the dashboard and clipped to the glass. Verified with real LÖVE screenshots (parked and mid-sweep) and the headless layout checks.
+ 2026-11-29 | Claude | GPS made smaller (0.10w x 0.13h) and turned a further 45 degrees to the left (tilt -90, extra left margin for the cup); rear-view mirror moved to the right (x 0.57w, as seen from the driver's seat); passenger sun visor removed, only the driver visor remains, centered over the wheel (V toggles it, B key removed). Verified with real LÖVE screenshots and headless layout checks.
+ 2026-11-29 | Claude | GPS now bolted to the left wall: arm + screwed plate on the A-pillar (navigation mount = "wall", armLength from layout); wipers thicker (blade ~0.036 of glass height, arm ~0.024), shorter (0.78 of glass height), pivots lowered and parked flatter (177 degrees); driver sun visor doubled in width (0.46w) and made taller (0.20h). Verified with real LÖVE screenshots and headless layout checks.
++2026-11-30 | Claude | World skeleton: replaced the repeating grid (src/world.lua) with src/world/ (map_data.lua ASCII NYC-inspired map 20x28 blocks; grid.lua roads/blocks/lots/queries; render.lua ground + skyline passes; init.lua facade). Five boroughs + NJ + Long Island, Hudson/East/Harlem rivers and bay, 9 bridges, parks/forest, avenues/streets/alleys, crosswalks and stop lines, seawalls and bridge decks, per-district building styles. main.lua draws ground, then people and car, then skyline (buildings now cover cars). Pedestrians follow the new blocks; HUD text shows the district. Verified: headless invariants (all bridges join, 420 intersections connected, 952 lots none on a road, collision rules) and real LÖVE screenshots (overview, Manhattan avenue, bridge, park, Brooklyn, Staten Island). Next: traffic lights/signs, then light traffic.
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 4e23450..cbea370 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -48,3 +48,12 @@
+ - [ ] Client/pickup system feeding the mirror (`interior:setPassengers`), plus reactions to driving
+ - [ ] Retrofit older components to `palette.lua` / `draw_kit.lua`
+ 
++## World (see docs/WORLD.md)
++- [x] Data-driven NYC-inspired map: 5 boroughs + NJ/Long Island, rivers, 9 bridges, parks, woods, avenues/streets/alleys
++- [x] Two-pass rendering (cars/people under tall buildings), terrain + building collision
++- [ ] Traffic lights and signs at intersections
++- [ ] Light traffic on the lane graph (stop at signals, keep distance)
++- [ ] Pedestrians use crosswalks and walk signals
++- [ ] Street names/addresses and GPS routing on the road graph
++- [ ] Skyline detail, night lighting, weather
++
+diff --git a/docs/WORLD.md b/docs/WORLD.md
+new file mode 100644
+index 0000000..9eac0c3
+--- /dev/null
++++ b/docs/WORLD.md
+@@ -0,0 +1,62 @@
++# World (NYC-inspired demo city)
++
++A skeleton, not a finished city: everything is data-driven so mechanics (traffic, signals, pickups, GPS routing) can be built on top without touching the renderer. Placeholders are fine; the structure is what matters.
++
++## Scale and units
++World px. Car 56x32, lane 56, sidewalk 36. One block (cell) is 760 x 420 px including half the roads around it; the demo map is 20 x 28 cells = 15200 x 11760 px. North is up. Traffic keeps right.
++
++## The map: `src/world/map_data.lua`
++ASCII, one character per block. **Edit this file to reshape the city.**
++
++| char | meaning | look |
++|---|---|---|
++| `~` | water (rivers, bay) | solid unless a bridge/road crosses it |
++| `M` `X` `K` `Q` `S` | Manhattan, Bronx, Brooklyn, Queens, Staten Island | see profiles below |
++| `J` `L` | New Jersey, Long Island (outer, low density) | |
++| `p` | park | trees; no roads between two park cells, roads around it |
++| `F` | forest | dense trees, no roads of its own, solid |
++
++`bridges` lists straight road pieces over water (`axis h`: columns from..to on a horizontal line; `axis v`: rows from..to on a vertical line). `areas` are named rectangles for the HUD/GPS (parks, rivers). `spawn` places the player.
++
++## Roads: `src/world/grid.lua`
++Roads run on the lines between cells, so every road segment connects two intersections (a ready-made graph: `grid.roadV[k][r]`, `grid.roadH[m][c]`).
++
++| class | lanes | width | where |
++|---|---|---|---|
++| avenue | 2 each way | 224 | all N-S lines in Manhattan/Bronx, every 3rd N-S line elsewhere, every 4th E-W line (main cross streets) |
++| street | 1 each way | 112 | everything else |
++| bridge | 2 each way | 224 | the listed bridges (deck, rails, pylons) |
++| alley | 1 | 64 | N-S cut through some blocks (Manhattan 30%, Brooklyn 45%, ...) |
++
++Drawn: asphalt, double-yellow centre, white lane dashes (multi-lane), zebra crosswalks and stop lines at real intersections, seawalls on shore roads, bridge decks with shadows.
++Lane centres for traffic: avenue lanes are at +-28 and +-84 from the road centre line (northbound on the east side, eastbound on the south side).
++
++## Districts (building profiles)
++| district | heights | lots | notes |
++|---|---|---|---|
++| Manhattan | 420-1100 (few very tall) | 150-260 wide towers | alleys 30% |
++| Bronx | 140-380 | 140-240 | |
++| Brooklyn | 120-300 brownstone/brick | 110-190 | alleys 45% |
++| Queens | 70-220 | 200-340, big footprints | |
++| Staten Island | 40-90 detached houses on grass | | woods in the middle |
++| NJ / Long Island | low | | outer edge of the world |
++
++## Rendering (`src/world/render.lua`)
++Two passes so things sit correctly under tall buildings: `world:drawGround` (water, land, roads, markings, trees), then entities (people, cars), then `world:drawSkyline` (buildings and bridge pylons with parallax, far to near; only walls facing the camera are drawn). Height-to-parallax is `PARALLAX` (1/2000).
++
++## Collision
++`world:collidesOrientedBox` = terrain (water, forest, parks are solid unless a road/bridge covers the point) plus building footprints (separating-axis test). Sidewalks are drivable.
++
++## API
++`world:spawn()`, `world:districtAt(x,y)` (bridge, area or district name), `world:isRoad(x,y)`, `world:visibleBlocks(cam,vw,vh)`, `world.grid:block(c,r)`, `grid:segH/segV`, `grid:nodeWidth`, `grid:isRoad`.
++
++## Checks (run them after editing the map)
++Every bridge joins land at both ends; every road intersection is reachable from the spawn (420 today); no building lot touches a road; bridges are drivable end to end; water, parks and buildings block the car.
++
++## Next
++1. Traffic lights and signs at intersections (data already there: stop lines and crosswalks are painted).
++2. Light traffic on the lane graph, with stopping at signals and behind other cars.
++3. Pedestrians crossing at crosswalks on the walk signal.
++4. Street names/addresses for GPS routing and missions.
++5. Skyline detail (windows, rooftops, setbacks), night lighting, weather.
++6. Highways/tunnels, one-way streets, parking, more landmarks.
+diff --git a/main.lua b/main.lua
+index 1efc09a..7d7dfc5 100644
+--- a/main.lua
++++ b/main.lua
+@@ -10,10 +10,13 @@ local showCollisionDebug = false   -- F3 toggles the red collision boxes
+ 
+ function love.load()
+   love.graphics.setDefaultFilter("linear", "linear")
+-  car      = Car.new(0, 0)
+   world    = World.new()
++  local spawnX, spawnY, spawnAngle = world:spawn()
++  car      = Car.new(spawnX, spawnY)
++  car.angle = spawnAngle
+   interior = Interior.new()
+   cam      = Camera.new()
++  cam.x, cam.y = spawnX, spawnY
+   pedestrians = Pedestrians.new()
+ end
+ 
+@@ -22,7 +25,7 @@ function love.update(dt)
+   cam:follow(car, dt)
+   interior:update(dt, car)
+   local w, h = love.graphics.getDimensions()
+-  pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom)
++  pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom, world)
+ end
+ 
+ function love.draw()
+@@ -36,9 +39,10 @@ function love.draw()
+   love.graphics.translate(wx + ww / 2, wy + wh / 2)
+   love.graphics.scale(cam.zoom)
+   love.graphics.translate(-cam.x, -cam.y)
+-  world:draw(cam, ww / cam.zoom, wh / cam.zoom)
++  world:drawGround(cam, ww / cam.zoom, wh / cam.zoom)
+   pedestrians:draw()
+   car:draw()
++  world:drawSkyline(cam, ww / cam.zoom, wh / cam.zoom)   -- tall buildings cover what is below them
+   if showCollisionDebug then
+     world:drawCollisionRects(cam, ww / cam.zoom, wh / cam.zoom)
+     car:drawCollision()
+@@ -50,7 +54,7 @@ function love.draw()
+   interior:draw(w, h, car)
+ 
+   love.graphics.setColor(1, 1, 1, 0.6)
+-  love.graphics.print(("FPS %d  speed %.0f"):format(love.timer.getFPS(), car.speed), 8, 8)
++  love.graphics.print(("FPS %d  speed %.0f  %s"):format(love.timer.getFPS(), car.speed, (world:districtAt(car.x, car.y))), 8, 8)
+ end
+ 
+ function love.keypressed(k)
+diff --git a/src/pedestrians.lua b/src/pedestrians.lua
+index 139ca06..a5032ec 100644
+--- a/src/pedestrians.lua
++++ b/src/pedestrians.lua
+@@ -1,10 +1,13 @@
+--- Procedural pedestrians walking around the city sidewalks.
++-- Pedestrians walking the sidewalks around city blocks. Works with any block rectangle the world
++-- provides (world:visibleBlocks), so it follows the city map automatically.
+ local Pedestrians = {}
+ Pedestrians.__index = Pedestrians
+ 
+-local CELL, ROAD = 240, 80
+-local BLOCK = CELL - ROAD
+ local SIDEWALK = 36
++local PER_BLOCK = { manhattan = 4, bronx = 2, brooklyn = 3, queens = 2, nj = 1, staten = 1, li = 1 }
++local PALETTE = {
++  { 0.95, 0.55, 0.25 }, { 0.3, 0.65, 0.95 }, { 0.75, 0.35, 0.85 }, { 0.95, 0.85, 0.35 }, { 0.45, 0.85, 0.55 },
++}
+ 
+ local function hash(a, b)
+   local n = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+@@ -15,86 +18,56 @@ function Pedestrians.new()
+   return setmetatable({ people = {} }, Pedestrians)
+ end
+ 
+-local function personKey(ix, iy, index)
+-  return ix .. ":" .. iy .. ":" .. index
++local function spawn(block, index)
++  local rect, c, r = block.rect, block.c, block.r
++  local lane = SIDEWALK / 2
++  local r1, r2, r3 = hash(c + index * 3, r), hash(c, r + index * 5), hash(c + 8, r + index)
++  local side = math.floor(r1 * 4)
++  local speed = 18 + r2 * 24
++  local x0, y0, x1, y1 = rect.x + lane, rect.y + lane, rect.x + rect.w - lane, rect.y + rect.h - lane
++  local person
++  if side == 0 then
++    person = { x = x0 + r3 * (x1 - x0), y = y0, dx = speed, dy = 0, min = x0, max = x1 }
++  elseif side == 1 then
++    person = { x = x0 + r3 * (x1 - x0), y = y1, dx = -speed, dy = 0, min = x0, max = x1 }
++  elseif side == 2 then
++    person = { x = x0, y = y0 + r3 * (y1 - y0), dx = 0, dy = speed, min = y0, max = y1 }
++  else
++    person = { x = x1, y = y0 + r3 * (y1 - y0), dx = 0, dy = -speed, min = y0, max = y1 }
++  end
++  person.color = PALETTE[math.floor(hash(c + index, r + 12) * #PALETTE) + 1]
++  return person
+ end
+ 
+-function Pedestrians:update(dt, cam, viewWidth, viewHeight)
+-  local x0 = math.floor((cam.x - viewWidth / 2) / CELL) - 1
+-  local x1 = math.floor((cam.x + viewWidth / 2) / CELL) + 1
+-  local y0 = math.floor((cam.y - viewHeight / 2) / CELL) - 1
+-  local y1 = math.floor((cam.y + viewHeight / 2) / CELL) + 1
+-
++function Pedestrians:update(dt, cam, viewWidth, viewHeight, world)
+   local visible = {}
+-  for iy = y0, y1 do
+-    for ix = x0, x1 do
+-      local blockX = ix * CELL + ROAD / 2
+-      local blockY = iy * CELL + ROAD / 2
+-
+-      for index = 1, 2 do
+-        local key = personKey(ix, iy, index)
++  for _, block in ipairs(world:visibleBlocks(cam, viewWidth, viewHeight)) do
++    local count = PER_BLOCK[block.type]
++    if count and block.rect.w > SIDEWALK * 2 and block.rect.h > SIDEWALK * 2 then
++      for index = 1, count do
++        local key = block.c .. ":" .. block.r .. ":" .. index
+         visible[key] = true
+-
+         local person = self.people[key]
+         if not person then
+-          local r1, r2, r3 = hash(ix + index * 3, iy), hash(ix, iy + index * 5), hash(ix + 8, iy + index)
+-          local side = math.floor(r1 * 4)
+-          local speed = 18 + r2 * 24
+-          local lane = SIDEWALK / 2
+-
+-          if side == 0 then
+-            local position = blockX + lane + r3 * (BLOCK - SIDEWALK)
+-            person = { x = position, y = blockY + lane, dx = speed, dy = 0, min = blockX + lane, max = blockX + BLOCK - lane }
+-          elseif side == 1 then
+-            local position = blockX + lane + r3 * (BLOCK - SIDEWALK)
+-            person = { x = position, y = blockY + BLOCK - lane, dx = -speed, dy = 0, min = blockX + lane, max = blockX + BLOCK - lane }
+-          elseif side == 2 then
+-            local position = blockY + lane + r3 * (BLOCK - SIDEWALK)
+-            person = { x = blockX + lane, y = position, dx = 0, dy = speed, min = blockY + lane, max = blockY + BLOCK - lane }
+-          else
+-            local position = blockY + lane + r3 * (BLOCK - SIDEWALK)
+-            person = { x = blockX + BLOCK - lane, y = position, dx = 0, dy = -speed, min = blockY + lane, max = blockY + BLOCK - lane }
+-          end
+-
+-          local palette = {
+-            { 0.95, 0.55, 0.25 },
+-            { 0.3, 0.65, 0.95 },
+-            { 0.75, 0.35, 0.85 },
+-            { 0.95, 0.85, 0.35 },
+-            { 0.45, 0.85, 0.55 },
+-          }
+-          person.color = palette[math.floor(hash(ix + index, iy + 12) * #palette) + 1]
++          person = spawn(block, index)
+           self.people[key] = person
+         end
+ 
+         person.x = person.x + person.dx * dt
+         person.y = person.y + person.dy * dt
+-
+         if person.dy ~= 0 then
+-          if person.y >= person.max then
+-            person.y = person.max
+-            person.dy = -math.abs(person.dy)
+-          elseif person.y <= person.min then
+-            person.y = person.min
+-            person.dy = math.abs(person.dy)
+-          end
++          if person.y >= person.max then person.y = person.max; person.dy = -math.abs(person.dy)
++          elseif person.y <= person.min then person.y = person.min; person.dy = math.abs(person.dy) end
+         else
+-          if person.x >= person.max then
+-            person.x = person.max
+-            person.dx = -math.abs(person.dx)
+-          elseif person.x <= person.min then
+-            person.x = person.min
+-            person.dx = math.abs(person.dx)
+-          end
++          if person.x >= person.max then person.x = person.max; person.dx = -math.abs(person.dx)
++          elseif person.x <= person.min then person.x = person.min; person.dx = math.abs(person.dx) end
+         end
+       end
+     end
+   end
+ 
+   for key in pairs(self.people) do
+-    if not visible[key] then
+-      self.people[key] = nil
+-    end
++    if not visible[key] then self.people[key] = nil end
+   end
+ end
+ 
+diff --git a/src/world.lua b/src/world.lua
+deleted file mode 100644
+index 6f81da1..0000000
+--- a/src/world.lua
++++ /dev/null
+@@ -1,165 +0,0 @@
+--- Procedural city grid with fake-3D buildings (parallax roofs).
+-local World = {}
+-World.__index = World
+-
+-local CELL, ROAD = 240, 80
+-local BLOCK = CELL - ROAD
+-local BUILDING_PAD = 36
+-
+-local function hash(ix, iy)
+-  local n = math.sin(ix * 127.1 + iy * 311.7) * 43758.5453
+-  return n - math.floor(n)
+-end
+-
+-local function buildingRect(ix, iy)
+-  local blockX = ix * CELL + ROAD / 2
+-  local blockY = iy * CELL + ROAD / 2
+-  local size = BLOCK - BUILDING_PAD * 2
+-  return blockX + BUILDING_PAD, blockY + BUILDING_PAD, size, size
+-end
+-
+-function World.new() return setmetatable({}, World) end
+-
+-function World:collidesBox(x, y, halfWidth, halfHeight)
+-  local left = x - halfWidth
+-  local right = x + halfWidth
+-  local top = y - halfHeight
+-  local bottom = y + halfHeight
+-  local x0 = math.floor((left - BLOCK) / CELL) - 1
+-  local x1 = math.floor((right + BLOCK) / CELL) + 1
+-  local y0 = math.floor((top - BLOCK) / CELL) - 1
+-  local y1 = math.floor((bottom + BLOCK) / CELL) + 1
+-
+-  for iy = y0, y1 do
+-    for ix = x0, x1 do
+-      local bx, by, bw, bh = buildingRect(ix, iy)
+-      if left < bx + bw and right > bx and top < by + bh and bottom > by then
+-        return true
+-      end
+-    end
+-  end
+-
+-  return false
+-end
+-
+-function World:collidesOrientedBox(x, y, angle, halfWidth, halfHeight)
+-  local cosA, sinA = math.cos(angle), math.sin(angle)
+-  local x0 = math.floor((x - halfWidth - 10) / CELL) - 1
+-  local x1 = math.floor((x + halfWidth + 10) / CELL) + 1
+-  local y0 = math.floor((y - halfHeight - 10) / CELL) - 1
+-  local y1 = math.floor((y + halfHeight + 10) / CELL) + 1
+-
+-  for iy = y0, y1 do
+-    for ix = x0, x1 do
+-      local bx, by, bw, bh = buildingRect(ix, iy)
+-      local buildingX, buildingY = bx + bw / 2, by + bh / 2
+-      local buildingHalfX, buildingHalfY = bw / 2, bh / 2
+-      local dx, dy = buildingX - x, buildingY - y
+-
+-      local axes = {
+-        { 1, 0 },
+-        { 0, 1 },
+-        { cosA, sinA },
+-        { -sinA, cosA },
+-      }
+-
+-      local separated = false
+-      for _, axis in ipairs(axes) do
+-        local ax, ay = axis[1], axis[2]
+-        local distance = math.abs(dx * ax + dy * ay)
+-        local carRadius = halfWidth * math.abs(cosA * ax + sinA * ay)
+-          + halfHeight * math.abs(-sinA * ax + cosA * ay)
+-        local buildingRadius = buildingHalfX * math.abs(ax)
+-          + buildingHalfY * math.abs(ay)
+-
+-        if distance > carRadius + buildingRadius then
+-          separated = true
+-          break
+-        end
+-      end
+-
+-      if not separated then return true end
+-    end
+-  end
+-
+-  return false
+-end
+-
+-local function shade(c, f) return { c[1] * f, c[2] * f, c[3] * f } end
+-
+-local function drawBuilding(b, cx, cy)
+-  -- roof is pushed away from camera center proportional to height
+-  local k = b.h / 900
+-  local base = { {b.x, b.y}, {b.x + b.w, b.y}, {b.x + b.w, b.y + b.d}, {b.x, b.y + b.d} }
+-  local roof = {}
+-  for i, p in ipairs(base) do
+-    roof[i] = { p[1] + (p[1] - cx) * k, p[2] + (p[2] - cy) * k }
+-  end
+-  for i = 1, 4 do
+-    local j = i % 4 + 1
+-    local f = (i % 2 == 0) and 0.55 or 0.7
+-    love.graphics.setColor(shade(b.color, f))
+-    love.graphics.polygon("fill", base[i][1], base[i][2], base[j][1], base[j][2],
+-                                   roof[j][1], roof[j][2], roof[i][1], roof[i][2])
+-  end
+-  love.graphics.setColor(b.color)
+-  love.graphics.polygon("fill", roof[1][1], roof[1][2], roof[2][1], roof[2][2],
+-                                roof[3][1], roof[3][2], roof[4][1], roof[4][2])
+-end
+-
+-function World:draw(cam, vw, vh)
+-  local x0 = math.floor((cam.x - vw / 2) / CELL) - 1
+-  local x1 = math.floor((cam.x + vw / 2) / CELL) + 1
+-  local y0 = math.floor((cam.y - vh / 2) / CELL) - 1
+-  local y1 = math.floor((cam.y + vh / 2) / CELL) + 1
+-
+-  -- asphalt
+-  love.graphics.setColor(0.22, 0.23, 0.25)
+-  love.graphics.rectangle("fill", cam.x - vw, cam.y - vh, vw * 2, vh * 2)
+-
+-  local list = {}
+-  for iy = y0, y1 do
+-    for ix = x0, x1 do
+-      local ox, oy = ix * CELL + ROAD / 2, iy * CELL + ROAD / 2
+-      love.graphics.setColor(0.45, 0.45, 0.47)            -- sidewalk
+-      love.graphics.rectangle("fill", ox, oy, BLOCK, BLOCK)
+-      love.graphics.setColor(0.9, 0.8, 0.3, 0.7)          -- road dashes
+-      love.graphics.rectangle("fill", ox - ROAD / 2 - 2, oy + 10, 4, 30)
+-      love.graphics.rectangle("fill", ox + 10, oy - ROAD / 2 - 2, 30, 4)
+-      local r = hash(ix, iy)
+-      local bx, by, bw, bh = buildingRect(ix, iy)
+-      list[#list + 1] = {
+-        x = bx, y = by, w = bw, d = bh,
+-        h = 120 + r * 700,
+-        color = { 0.35 + r * 0.4, 0.38 + hash(iy, ix) * 0.3, 0.45 + hash(ix + 5, iy) * 0.3 },
+-      }
+-    end
+-  end
+-  -- far-from-camera first so near buildings overlap correctly
+-  table.sort(list, function(a, b)
+-    return (a.x - cam.x) ^ 2 + (a.y - cam.y) ^ 2 > (b.x - cam.x) ^ 2 + (b.y - cam.y) ^ 2
+-  end)
+-  -- NOTE: buildings draw above the car in this stub; real layering is a TODO (docs/ROADMAP.md)
+-  for _, b in ipairs(list) do drawBuilding(b, cam.x, cam.y) end
+-  love.graphics.setColor(1, 1, 1)
+-end
+-
+-function World:drawCollisionRects(cam, vw, vh)
+-  local x0 = math.floor((cam.x - vw / 2) / CELL) - 1
+-  local x1 = math.floor((cam.x + vw / 2) / CELL) + 1
+-  local y0 = math.floor((cam.y - vh / 2) / CELL) - 1
+-  local y1 = math.floor((cam.y + vh / 2) / CELL) + 1
+-
+-  love.graphics.setColor(1, 0.2, 0.2, 0.9)
+-  love.graphics.setLineWidth(2)
+-  for iy = y0, y1 do
+-    for ix = x0, x1 do
+-      local bx, by, bw, bh = buildingRect(ix, iy)
+-      love.graphics.rectangle("line", bx, by, bw, bh)
+-    end
+-  end
+-  love.graphics.setLineWidth(1)
+-  love.graphics.setColor(1, 1, 1)
+-end
+-
+-return World
+diff --git a/src/world/grid.lua b/src/world/grid.lua
+new file mode 100644
+index 0000000..f5e6806
+--- /dev/null
++++ b/src/world/grid.lua
+@@ -0,0 +1,340 @@
++-- City model derived from map_data.lua. Pure logic (no drawing), so it is easy to test and reuse
++-- for traffic, GPS routing and missions later.
++--
++-- Space: world px. Cell (c, r) is one block. Vertical road lines run at x = k * cellW,
++-- horizontal road lines at y = m * cellH, so a road segment connects two intersections.
++--   roadV[k][r] = segment on vertical line k, row r      (N-S "avenues")
++--   roadH[m][c] = segment on horizontal line m, column c (E-W "streets")
++local Data = require("src.world.map_data")
++
++local Grid = {}
++Grid.__index = Grid
++
++Grid.LANE = 56        -- one traffic lane (the car is 32 px wide)
++Grid.SIDEWALK = 36
++Grid.ALLEY = 64
++
++local CLASSES = {
++  avenue = { lanes = 2, width = 56 * 4 },   -- 2 lanes each way
++  street = { lanes = 1, width = 56 * 2 },   -- 1 lane each way
++  alley  = { lanes = 1, width = 64 },
++  bridge = { lanes = 2, width = 56 * 4 },
++}
++Grid.CLASSES = CLASSES
++
++local TYPES = {
++  ["~"] = "water", M = "manhattan", X = "bronx", K = "brooklyn", Q = "queens",
++  S = "staten", J = "nj", L = "li", p = "park", F = "forest",
++}
++local HAS_ROADS = {
++  manhattan = true, bronx = true, brooklyn = true, queens = true,
++  staten = true, nj = true, li = true, park = true,
++}
++
++local function hash(a, b, c)
++  local n = math.sin(a * 127.1 + b * 311.7 + (c or 0) * 74.7) * 43758.5453
++  return n - math.floor(n)
++end
++Grid.hash = hash
++
++local function lerp(a, b, t) return a + (b - a) * t end
++local function pick(list, t) return list[math.min(#list, math.floor(t * #list) + 1)] end
++
++-- Building style per district. heights are "height units" (the renderer turns them into parallax).
++local PROFILES = {
++  manhattan = {
++    heights = { 420, 1100 }, bias = 2.0, lotW = { 150, 260 }, alley = 0.30,
++    colors = { { 0.42, 0.48, 0.56 }, { 0.58, 0.62, 0.66 }, { 0.66, 0.60, 0.52 }, { 0.30, 0.36, 0.44 }, { 0.72, 0.70, 0.64 } },
++  },
++  bronx = {
++    heights = { 140, 380 }, bias = 1.4, lotW = { 140, 240 }, alley = 0.20,
++    colors = { { 0.55, 0.40, 0.32 }, { 0.50, 0.48, 0.44 }, { 0.45, 0.42, 0.40 } },
++  },
++  brooklyn = {
++    heights = { 120, 300 }, bias = 1.2, lotW = { 110, 190 }, alley = 0.45,
++    colors = { { 0.50, 0.33, 0.26 }, { 0.58, 0.38, 0.30 }, { 0.46, 0.30, 0.28 }, { 0.62, 0.32, 0.26 } },
++  },
++  queens = {
++    heights = { 70, 220 }, bias = 1.3, lotW = { 200, 340 }, alley = 0.10,
++    colors = { { 0.66, 0.62, 0.54 }, { 0.58, 0.60, 0.56 }, { 0.70, 0.64, 0.52 } },
++  },
++  nj = {
++    heights = { 60, 220 }, bias = 1.5, lotW = { 200, 320 }, alley = 0,
++    colors = { { 0.52, 0.54, 0.58 }, { 0.60, 0.58, 0.54 } },
++  },
++  staten = {
++    houses = true, houseSize = 70, heights = { 40, 90 },
++    colors = { { 0.72, 0.62, 0.52 }, { 0.60, 0.68, 0.62 }, { 0.74, 0.70, 0.58 } },
++  },
++  li = {
++    houses = true, houseSize = 76, heights = { 36, 80 },
++    colors = { { 0.74, 0.70, 0.60 }, { 0.62, 0.66, 0.72 }, { 0.70, 0.60, 0.56 } },
++  },
++}
++Grid.PROFILES = PROFILES
++
++function Grid.new()
++  local self = setmetatable({}, Grid)
++  self.data = Data
++  self.cw, self.ch = Data.cellW, Data.cellH
++  self.rowsData = Data.rows
++  self.rows, self.cols = #Data.rows, #Data.rows[1]
++  self.width, self.height = self.cols * self.cw, self.rows * self.ch
++  self.bridgeSet = {}
++  for _, b in ipairs(Data.bridges) do
++    for i = b.from, b.to do self.bridgeSet[b.axis .. ":" .. b.line .. ":" .. i] = b.name end
++  end
++  self:buildRoads()
++  self:buildPylons()
++  self.blocks = {}
++  return self
++end
++
++-- ---------------------------------------------------------------- cells & roads
++function Grid:typeAt(c, r)
++  if r < 0 or r >= self.rows or c < 0 or c >= self.cols then return "water" end
++  return TYPES[self.rowsData[r + 1]:sub(c + 1, c + 1)] or "water"
++end
++
++function Grid:cellAt(x, y)
++  return math.floor(x / self.cw), math.floor(y / self.ch)
++end
++
++-- Prefer a real district over a park so a road beside a park keeps its neighbour's class.
++local function roadType(a, b)
++  if a == "park" and b == "park" then return nil end   -- neighbouring park blocks merge into one big park
++  if HAS_ROADS[a] and a ~= "park" then return a end
++  if HAS_ROADS[b] and b ~= "park" then return b end
++  if HAS_ROADS[a] or HAS_ROADS[b] then return "park" end
++  return nil
++end
++
++local function pickClass(axis, line, district)
++  if axis == "v" then                              -- N-S lines are avenues
++    if district == "manhattan" or district == "bronx" then return "avenue" end
++    if line % 3 == 0 then return "avenue" end
++    return "street"
++  end
++  if line % 4 == 0 then return "avenue" end        -- every 4th cross street is a main street
++  return "street"
++end
++
++function Grid:makeSegment(axis, line, index, a, b)
++  local bridgeName = self.bridgeSet[axis .. ":" .. line .. ":" .. index]
++  local district = roadType(a, b)
++  if not district and not bridgeName then return nil end
++  local class = bridgeName and "bridge" or pickClass(axis, line, district)
++  local info = CLASSES[class]
++  return {
++    axis = axis, line = line, index = index, class = class,
++    width = info.width, lanes = info.lanes,
++    bridge = bridgeName ~= nil, name = bridgeName,
++    shore = (a == "water" or b == "water") and not bridgeName,
++    district = district,
++  }
++end
++
++function Grid:buildRoads()
++  self.roadH, self.roadV = {}, {}
++  for m = 0, self.rows do
++    local line = {}
++    for c = 0, self.cols - 1 do
++      line[c] = self:makeSegment("h", m, c, self:typeAt(c, m - 1), self:typeAt(c, m))
++    end
++    self.roadH[m] = line
++  end
++  for k = 0, self.cols do
++    local line = {}
++    for r = 0, self.rows - 1 do
++      line[r] = self:makeSegment("v", k, r, self:typeAt(k - 1, r), self:typeAt(k, r))
++    end
++    self.roadV[k] = line
++  end
++end
++
++function Grid:segH(m, c) local line = self.roadH[m]; return line and line[c] end
++function Grid:segV(k, r) local line = self.roadV[k]; return line and line[r] end
++
++-- Widest road of `axis` touching the intersection of vertical line k and horizontal line m.
++function Grid:nodeWidth(axis, k, m)
++  local a, b
++  if axis == "h" then a, b = self:segH(m, k - 1), self:segH(m, k)
++  else a, b = self:segV(k, m - 1), self:segV(k, m) end
++  return math.max(a and a.width or 0, b and b.width or 0)
++end
++
++-- ---------------------------------------------------------------- blocks, lots, trees
++local ZERO = { width = 0 }
++
++function Grid:blockRect(c, r)
++  local wl = (self:segV(c, r) or ZERO).width
++  local wr = (self:segV(c + 1, r) or ZERO).width
++  local wt = (self:segH(r, c) or ZERO).width
++  local wb = (self:segH(r + 1, c) or ZERO).width
++  return {
++    x = c * self.cw + wl / 2, y = r * self.ch + wt / 2,
++    w = self.cw - (wl + wr) / 2, h = self.ch - (wt + wb) / 2,
++  }
++end
++
++function Grid:scatterTrees(rect, count, c, r)
++  local trees = {}
++  for i = 1, count do
++    trees[i] = {
++      x = rect.x + 12 + hash(c * 13 + i, r * 7 + i * 3, 40) * (rect.w - 24),
++      y = rect.y + 12 + hash(c * 5 + i * 2, r * 11 + i, 41) * (rect.h - 24),
++      r = lerp(10, 22, hash(c + i, r * 3 + i, 42)),
++      tone = hash(c * 3 + i, r + i * 5, 43),
++    }
++  end
++  return trees
++end
++
++function Grid:buildBlock(c, r)
++  local t = self:typeAt(c, r)
++  local rect = self:blockRect(c, r)
++  local S = Grid.SIDEWALK
++  local inner = { x = rect.x + S, y = rect.y + S, w = rect.w - 2 * S, h = rect.h - 2 * S }
++  local info = { c = c, r = r, type = t, rect = rect, inner = inner, lots = {} }
++  local profile = PROFILES[t]
++
++  if t == "forest" then
++    info.trees = self:scatterTrees(rect, 150, c, r)
++  elseif t == "park" then
++    -- keep a sidewalk only on sides that actually have a road; merged parks run edge to edge
++    local function inset(seg) return seg and S or 0 end
++    local l, rt = inset(self:segV(c, r)), inset(self:segV(c + 1, r))
++    local tp, bt = inset(self:segH(r, c)), inset(self:segH(r + 1, c))
++    info.trees = self:scatterTrees({ x = rect.x + l, y = rect.y + tp, w = rect.w - l - rt, h = rect.h - tp - bt }, 34, c, r)
++  elseif profile and inner.w > 0 and inner.h > 0 then
++    if profile.houses then self:buildHouses(info, profile) else self:buildRows(info, profile) end
++  end
++  return info
++end
++
++-- Rows of towers/walk-ups along the block, optionally split by a N-S alley.
++function Grid:buildRows(info, profile)
++  local inner, c, r = info.inner, info.c, info.r
++  local x0, x1 = inner.x, inner.x + inner.w
++  local spans
++  if profile.alley and hash(c, r, 7) < profile.alley and inner.w > 380 then
++    local ax = (x0 + x1) / 2
++    info.alley = { x = ax - Grid.ALLEY / 2, y = info.rect.y, w = Grid.ALLEY, h = info.rect.h }
++    spans = { { x0, ax - Grid.ALLEY / 2 - 8 }, { ax + Grid.ALLEY / 2 + 8, x1 } }
++  else
++    spans = { { x0, x1 } }
++  end
++  for si, span in ipairs(spans) do
++    local width = span[2] - span[1]
++    local target = lerp(profile.lotW[1], profile.lotW[2], hash(c, r, 10 + si))
++    local n = math.max(1, math.floor(width / target + 0.5))
++    local gap = 8
++    local lw = (width - gap * (n - 1)) / n
++    for i = 1, n do
++      local hr = hash(c * 7 + i, r * 5 + si, 20)
++      info.lots[#info.lots + 1] = {
++        x = span[1] + (i - 1) * (lw + gap), y = inner.y, w = lw, d = inner.h,
++        h = lerp(profile.heights[1], profile.heights[2], hr ^ profile.bias),
++        color = pick(profile.colors, hash(c + i, r + si, 30)),
++        district = info.type,
++      }
++    end
++  end
++end
++
++-- Small detached houses on a loose grid (Staten Island, Long Island).
++function Grid:buildHouses(info, profile)
++  local inner, c, r = info.inner, info.c, info.r
++  local size, pitch = profile.houseSize, profile.houseSize + 30
++  local nx, ny = math.floor(inner.w / pitch), math.floor(inner.h / pitch)
++  local ox = inner.x + (inner.w - nx * pitch) / 2
++  local oy = inner.y + (inner.h - ny * pitch) / 2
++  for j = 0, ny - 1 do
++    for i = 0, nx - 1 do
++      if hash(c * 31 + i, r * 17 + j, 50) > 0.15 then
++        local w = size * lerp(0.7, 1.0, hash(c + i, r + j, 51))
++        local d = size * lerp(0.7, 1.0, hash(c + i, r * 2 + j, 52))
++        info.lots[#info.lots + 1] = {
++          x = ox + i * pitch + (pitch - w) / 2, y = oy + j * pitch + (pitch - d) / 2, w = w, d = d,
++          h = lerp(profile.heights[1], profile.heights[2], hash(c * 3 + i, r + j * 5, 53)),
++          color = pick(profile.colors, hash(c + i * 3, r + j, 54)), district = info.type,
++        }
++      end
++    end
++  end
++end
++
++function Grid:block(c, r)
++  local key = c * 1000 + r
++  local info = self.blocks[key]
++  if not info then
++    info = self:buildBlock(c, r)
++    self.blocks[key] = info
++  end
++  return info
++end
++
++-- Tall pylons for the bridges (visual only): two on each side of the deck, at 30% and 70% of the span.
++function Grid:buildPylons()
++  self.towers = {}
++  for _, b in ipairs(Data.bridges) do
++    local width = CLASSES.bridge.width
++    local len = (b.to - b.from + 1)
++    for _, f in ipairs({ 0.3, 0.7 }) do
++      for _, side in ipairs({ -1, 1 }) do
++        local cx, cy
++        if b.axis == "h" then
++          cx = (b.from + len * f) * self.cw
++          cy = b.line * self.ch + side * (width / 2 + 22)
++        else
++          cx = b.line * self.cw + side * (width / 2 + 22)
++          cy = (b.from + len * f) * self.ch
++        end
++        self.towers[#self.towers + 1] = { x = cx - 14, y = cy - 14, w = 28, d = 28, h = 520, color = { 0.55, 0.22, 0.16 }, tower = true }
++      end
++    end
++  end
++end
++
++-- ---------------------------------------------------------------- queries
++function Grid:isRoad(x, y)
++  local cw, ch = self.cw, self.ch
++  local k = math.floor(x / cw + 0.5)
++  local seg = self:segV(k, math.floor(y / ch))
++  if seg and math.abs(x - k * cw) <= seg.width / 2 then return true, seg end
++  local m = math.floor(y / ch + 0.5)
++  seg = self:segH(m, math.floor(x / cw))
++  if seg and math.abs(y - m * ch) <= seg.width / 2 then return true, seg end
++  local c, r = math.floor(x / cw), math.floor(y / ch)
++  local alley = self:block(c, r).alley
++  if alley and x >= alley.x and x <= alley.x + alley.w and y >= alley.y and y <= alley.y + alley.h then
++    return true, { class = "alley", width = alley.w, axis = "v" }
++  end
++  return false
++end
++
++-- Water, parks and woods are solid unless a road (or bridge) crosses them.
++function Grid:terrainBlocked(x, y)
++  local t = self:typeAt(self:cellAt(x, y))
++  if t == "water" or t == "forest" or t == "park" then
++    return not self:isRoad(x, y)
++  end
++  return false
++end
++
++function Grid:districtAt(x, y)
++  local c, r = self:cellAt(x, y)
++  local onRoad, seg = self:isRoad(x, y)
++  if onRoad and seg and seg.bridge then return seg.name, "bridge" end
++  for _, a in ipairs(Data.areas) do
++    if c >= a.c0 and c <= a.c1 and r >= a.r0 and r <= a.r1 then return a.name, "area" end
++  end
++  return Data.names[self:typeAt(c, r)] or "", "district"
++end
++
++function Grid:spawn()
++  local s = Data.spawn
++  return s.line * self.cw + s.lane, (s.row + 0.5) * self.ch, -math.pi / 2
++end
++
++return Grid
+diff --git a/src/world/init.lua b/src/world/init.lua
+new file mode 100644
+index 0000000..bc733c1
+--- /dev/null
++++ b/src/world/init.lua
+@@ -0,0 +1,71 @@
++-- World facade used by main.lua, the car and pedestrians. See docs/WORLD.md.
++--   world:drawGround / world:drawSkyline   two render passes (entities are drawn between them)
++--   world:collidesOrientedBox(...)         terrain (water/parks/woods off-road) + building footprints
++--   world:spawn(), world:districtAt(x, y), world:visibleBlocks(cam, vw, vh)
++local Grid = require("src.world.grid")
++local Render = require("src.world.render")
++
++local World = {}
++World.__index = World
++
++function World.new()
++  return setmetatable({ grid = Grid.new() }, World)
++end
++
++function World:spawn() return self.grid:spawn() end
++function World:districtAt(x, y) return self.grid:districtAt(x, y) end
++function World:isRoad(x, y) return self.grid:isRoad(x, y) end
++
++function World:drawGround(cam, vw, vh) Render.drawGround(love.graphics, self.grid, cam, vw, vh) end
++function World:drawSkyline(cam, vw, vh) Render.drawSkyline(love.graphics, self.grid, cam, vw, vh) end
++function World:drawCollisionRects(cam, vw, vh) Render.drawCollisionRects(love.graphics, self.grid, cam, vw, vh) end
++
++-- Blocks in view (with their sidewalk rectangles), for pedestrians and later systems.
++function World:visibleBlocks(cam, vw, vh)
++  local c0, r0, c1, r1 = Render.visibleRange(self.grid, cam, vw, vh, 1)
++  local out = {}
++  for r = r0, r1 do
++    for c = c0, c1 do out[#out + 1] = self.grid:block(c, r) end
++  end
++  return out
++end
++
++-- Oriented box (the car) against an axis-aligned rectangle, separating-axis test.
++local function obbOverlapsRect(cx, cy, cosA, sinA, hw, hh, rx, ry, rw, rh)
++  local bhx, bhy = rw / 2, rh / 2
++  local dx, dy = rx + bhx - cx, ry + bhy - cy
++  local ac, as = math.abs(cosA), math.abs(sinA)
++  if math.abs(dx) > bhx + hw * ac + hh * as then return false end
++  if math.abs(dy) > bhy + hw * as + hh * ac then return false end
++  if math.abs(dx * cosA + dy * sinA) > hw + bhx * ac + bhy * as then return false end
++  if math.abs(-dx * sinA + dy * cosA) > hh + bhx * as + bhy * ac then return false end
++  return true
++end
++
++local PROBES = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
++
++function World:collidesOrientedBox(x, y, angle, halfWidth, halfHeight)
++  local grid = self.grid
++  local cosA, sinA = math.cos(angle), math.sin(angle)
++
++  for _, p in ipairs(PROBES) do
++    local lx, ly = p[1] * halfWidth, p[2] * halfHeight
++    if grid:terrainBlocked(x + lx * cosA - ly * sinA, y + lx * sinA + ly * cosA) then return true end
++  end
++
++  local reach = halfWidth + halfHeight
++  local c0, r0 = grid:cellAt(x - reach, y - reach)
++  local c1, r1 = grid:cellAt(x + reach, y + reach)
++  for r = r0, r1 do
++    for c = c0, c1 do
++      for _, lot in ipairs(grid:block(c, r).lots) do
++        if obbOverlapsRect(x, y, cosA, sinA, halfWidth, halfHeight, lot.x, lot.y, lot.w, lot.d) then
++          return true
++        end
++      end
++    end
++  end
++  return false
++end
++
++return World
+diff --git a/src/world/map_data.lua b/src/world/map_data.lua
+new file mode 100644
+index 0000000..1620926
+--- /dev/null
++++ b/src/world/map_data.lua
+@@ -0,0 +1,78 @@
++-- Demo city map (NYC-inspired). EDIT THIS FILE to reshape the city. North is up.
++-- Each character is one city block (cell). Roads run on the lines between cells.
++--   ~ water   M Manhattan   X Bronx   K Brooklyn   Q Queens   S Staten Island
++--   J New Jersey   L Long Island   p park (drivable edge roads only)   F forest (no roads of its own)
++return {
++  cellW = 760, cellH = 420,   -- one block incl. half the roads around it, in world px
++  names = {
++    manhattan = "MANHATTAN",
++    bronx = "THE BRONX",
++    brooklyn = "BROOKLYN",
++    queens = "QUEENS",
++    staten = "STATEN ISLAND",
++    nj = "NEW JERSEY",
++    li = "LONG ISLAND",
++    park = "PARK",
++    forest = "WOODS",
++    water = "WATER",
++  },
++  rows = {
++    "FFF~~FFXXXXXXFF~~~~~",
++    "FFF~~FFXXXXXXFF~~~~~",
++    "FFF~~XXXXXXXXFF~~~~~",
++    "FFF~~~~~~~XXXXXQQFFF",
++    "FFF~~MMM~~XXXXXQQFFF",
++    "JJJ~~MMM~~QQQQQQQLLL",
++    "JJJ~~MMM~~QQQQQQQLLL",
++    "JJJ~~MMM~~QQQppQQLLL",
++    "JJJ~~MMM~~QQQppQQLFF",
++    "JJJ~~Mpp~~QQQppQQLFF",
++    "FFJ~~Mpp~~QQQQQQQLFF",
++    "FFJ~~Mpp~~QQQQQQQLFF",
++    "FFJ~~Mpp~~QQQQQQQLFF",
++    "FFJ~~MMM~~KKKKKKKLLL",
++    "FFJ~~MMM~~KKKKKKKLLL",
++    "JJJ~~MMM~~KKppKKKLLL",
++    "JJJ~~MMM~~KKppKKKLLL",
++    "JJJ~~MMM~~KKppKKKLLL",
++    "JJJ~~MMM~~KKKKKKKLLL",
++    "JJJ~~MMM~~KKKKKKKLLL",
++    "JJJ~~~~~~~KKKKKKKLLL",
++    "JJJ~~~~~~~~~~~~~~LLL",
++    "JJJ~~~~~~~~~~~~~~LLL",
++    "JJJ~~~SSSSSSS~~~~~~~",
++    "JJJ~~~SSFFFSS~~~~~~~",
++    "~~~~~~SSFFFSS~~~~~~~",
++    "~~~~~~SSFFFSS~~~~~~~",
++    "~~~~~~SSSSSSS~~~~~~~",
++  },
++  -- Bridges: straight road pieces over water. axis h = along a horizontal line, columns from..to;
++  --          axis v = along a vertical line, rows from..to.
++  bridges = {
++    { name = "Queensboro Bridge", axis = "h", line = 7, from = 8, to = 9 },
++    { name = "Williamsburg Bridge", axis = "h", line = 13, from = 8, to = 9 },
++    { name = "Brooklyn Bridge", axis = "h", line = 17, from = 8, to = 9 },
++    { name = "George Washington Br.", axis = "h", line = 6, from = 3, to = 4 },
++    { name = "Lincoln Crossing", axis = "h", line = 15, from = 3, to = 4 },
++    { name = "Harlem River Bridge", axis = "v", line = 6, from = 3, to = 3 },
++    { name = "Willis Ave Bridge", axis = "v", line = 8, from = 3, to = 3 },
++    { name = "Verrazzano Bridge", axis = "v", line = 11, from = 21, to = 22 },
++    { name = "Goethals Bridge", axis = "h", line = 24, from = 3, to = 5 },
++  },
++  -- Named places for the HUD / GPS (first match wins). Cell rectangles, inclusive.
++  areas = {
++    { name = "Central Park", c0 = 6, r0 = 9, c1 = 7, r1 = 12 },
++    { name = "Prospect Park", c0 = 12, r0 = 15, c1 = 13, r1 = 17 },
++    { name = "Flushing Meadows", c0 = 13, r0 = 7, c1 = 14, r1 = 9 },
++    { name = "Pelham Bay Park", c0 = 13, r0 = 0, c1 = 14, r1 = 2 },
++    { name = "Van Cortlandt Park", c0 = 5, r0 = 0, c1 = 6, r1 = 1 },
++    { name = "Staten Island Greenbelt", c0 = 8, r0 = 24, c1 = 10, r1 = 26 },
++    { name = "Harlem River", c0 = 3, r0 = 3, c1 = 9, r1 = 3 },
++    { name = "Hudson River", c0 = 3, r0 = 0, c1 = 4, r1 = 19 },
++    { name = "East River", c0 = 8, r0 = 4, c1 = 9, r1 = 19 },
++    { name = "Upper Bay", c0 = 3, r0 = 20, c1 = 9, r1 = 22 },
++    { name = "Upper Bay", c0 = 10, r0 = 21, c1 = 16, r1 = 22 },
++    { name = "Lower Bay", c0 = 13, r0 = 23, c1 = 19, r1 = 27 },
++  },
++  spawn = { line = 6, row = 14, lane = 84 },   -- Manhattan avenue, northbound outer lane
++}
+diff --git a/src/world/render.lua b/src/world/render.lua
+new file mode 100644
+index 0000000..dde7801
+--- /dev/null
++++ b/src/world/render.lua
+@@ -0,0 +1,270 @@
++-- World drawing, in two passes so cars and people sit correctly under tall buildings:
++--   drawGround: water, land, roads, markings, crosswalks, trees, alleys
++--   drawSkyline: buildings and bridge pylons with parallax (they cover whatever is below them)
++local Grid = require("src.world.grid")
++local hash = Grid.hash
++
++local Render = {}
++
++local PARALLAX = 1 / 2000   -- how strongly roofs are pushed away from the camera per height unit
++
++local COLOR = {
++  water = { 0.09, 0.19, 0.29 }, ripple = { 0.22, 0.38, 0.52, 0.55 },
++  asphalt = { 0.17, 0.18, 0.20 }, alley = { 0.14, 0.15, 0.17 },
++  seawall = { 0.36, 0.37, 0.39 }, deck = { 0.30, 0.31, 0.33 }, rail = { 0.55, 0.56, 0.58 },
++  yellow = { 0.92, 0.78, 0.22 }, white = { 0.88, 0.88, 0.84 }, curb = { 0.28, 0.28, 0.30, 0.9 },
++  shadow = { 0, 0, 0, 0.28 },
++}
++local FILL = {
++  manhattan = { 0.46, 0.46, 0.47 }, bronx = { 0.45, 0.45, 0.44 }, brooklyn = { 0.47, 0.44, 0.42 },
++  queens = { 0.48, 0.48, 0.46 }, nj = { 0.44, 0.45, 0.46 }, staten = { 0.34, 0.45, 0.30 },
++  li = { 0.38, 0.47, 0.33 }, park = { 0.22, 0.42, 0.24 }, forest = { 0.11, 0.26, 0.15 },
++}
++local URBAN = { manhattan = true, bronx = true, brooklyn = true, queens = true, nj = true }
++
++-- ---------------------------------------------------------------- helpers
++local function strip(g, axis, coord, start, a, b, o1, o2)
++  if b <= a or o2 <= o1 then return end
++  if axis == "v" then g.rectangle("fill", coord + o1, start + a, o2 - o1, b - a)
++  else g.rectangle("fill", start + a, coord + o1, b - a, o2 - o1) end
++end
++
++local function segFrame(grid, seg)
++  if seg.axis == "v" then return seg.line * grid.cw, seg.index * grid.ch, grid.ch end
++  return seg.line * grid.ch, seg.index * grid.cw, grid.cw
++end
++
++local function nodeOf(seg, atEnd)
++  if seg.axis == "v" then return seg.line, seg.index + (atEnd and 1 or 0) end
++  return seg.index + (atEnd and 1 or 0), seg.line
++end
++
++local function visibleRange(grid, cam, vw, vh, margin)
++  local cw, ch = grid.cw, grid.ch
++  return math.floor((cam.x - vw / 2) / cw) - margin, math.floor((cam.y - vh / 2) / ch) - margin,
++         math.floor((cam.x + vw / 2) / cw) + margin, math.floor((cam.y + vh / 2) / ch) + margin
++end
++
++-- ---------------------------------------------------------------- roads
++local function drawBase(g, grid, seg)      -- bridge deck / seawall under the asphalt
++  local coord, start, len = segFrame(grid, seg)
++  local w = seg.width
++  if seg.bridge then
++    g.setColor(COLOR.shadow)
++    strip(g, seg.axis, coord + 10, start + 12, 0, len, -w / 2 - 8, w / 2 + 8)
++    g.setColor(COLOR.deck)
++    strip(g, seg.axis, coord, start, 0, len, -w / 2 - 8, w / 2 + 8)
++  elseif seg.shore then
++    g.setColor(COLOR.seawall)
++    strip(g, seg.axis, coord, start, 0, len, -w / 2 - 10, w / 2 + 10)
++  end
++end
++
++local function drawAsphalt(g, grid, seg)
++  local coord, start, len = segFrame(grid, seg)
++  g.setColor(COLOR.asphalt)
++  strip(g, seg.axis, coord, start, 0, len, -seg.width / 2, seg.width / 2)
++  if seg.bridge then
++    g.setColor(COLOR.rail)
++    strip(g, seg.axis, coord, start, 0, len, -seg.width / 2 - 8, -seg.width / 2 - 3)
++    strip(g, seg.axis, coord, start, 0, len, seg.width / 2 + 3, seg.width / 2 + 8)
++  end
++end
++
++local function drawMarkings(g, grid, seg)
++  local coord, start, len = segFrame(grid, seg)
++  local axis, w = seg.axis, seg.width
++  local perp = axis == "v" and "h" or "v"
++  local k0, m0 = nodeOf(seg, false)
++  local k1, m1 = nodeOf(seg, true)
++  local pw0, pw1 = grid:nodeWidth(perp, k0, m0), grid:nodeWidth(perp, k1, m1)
++  local d0, d1 = pw0 / 2 + 4, pw1 / 2 + 4
++  local zebra = seg.class ~= "bridge"
++
++  -- crosswalk (zebra) and stop line at each real intersection
++  if zebra then
++    g.setColor(COLOR.white[1], COLOR.white[2], COLOR.white[3], 0.85)
++    for _, e in ipairs({ { pw0, d0, false }, { pw1, d1, true } }) do
++      if e[1] > 0 then
++        local a = e[3] and (len - e[2] - 20) or e[2]
++        for o = -w / 2 + 5, w / 2 - 15, 20 do strip(g, axis, coord, start, a, a + 20, o, o + 10) end
++        -- stop line across the incoming half of the road (traffic keeps right)
++        local pos = e[3] and (len - e[2] - 20 - 8 - 5) or (e[2] + 20 + 8)
++        local o1, o2
++        if axis == "v" then
++          if e[3] then o1, o2 = -w / 2, 0 else o1, o2 = 0, w / 2 end
++        else
++          if e[3] then o1, o2 = 0, w / 2 else o1, o2 = -w / 2, 0 end
++        end
++        strip(g, axis, coord, start, pos, pos + 5, o1, o2)
++      end
++    end
++  end
++
++  -- centre line and lane dashes between the intersection zones
++  local a0 = (pw0 > 0 and zebra) and (d0 + 41) or 8
++  local a1 = len - ((pw1 > 0 and zebra) and (d1 + 41) or 8)
++  g.setColor(COLOR.yellow)
++  strip(g, axis, coord, start, a0, a1, -4, -2)
++  strip(g, axis, coord, start, a0, a1, 2, 4)
++  if seg.lanes >= 2 then
++    g.setColor(COLOR.white[1], COLOR.white[2], COLOR.white[3], 0.8)
++    for a = a0, a1 - 26, 48 do
++      strip(g, axis, coord, start, a, a + 26, -Grid.LANE - 1.5, -Grid.LANE + 1.5)
++      strip(g, axis, coord, start, a, a + 26, Grid.LANE - 1.5, Grid.LANE + 1.5)
++    end
++  end
++end
++
++-- ---------------------------------------------------------------- trees
++local function drawTrees(g, trees)
++  for _, t in ipairs(trees) do
++    g.setColor(0, 0, 0, 0.25)
++    g.circle("fill", t.x + 3, t.y + 4, t.r)
++    g.setColor(0.10 + t.tone * 0.08, 0.30 + t.tone * 0.18, 0.13 + t.tone * 0.08)
++    g.circle("fill", t.x, t.y, t.r)
++    g.setColor(0.28, 0.55 + t.tone * 0.1, 0.25, 0.55)
++    g.circle("fill", t.x - t.r * 0.25, t.y - t.r * 0.25, t.r * 0.55)
++  end
++end
++
++-- ---------------------------------------------------------------- ground pass
++function Render.drawGround(g, grid, cam, vw, vh)
++  local c0, r0, c1, r1 = visibleRange(grid, cam, vw, vh, 1)
++  local cw, ch = grid.cw, grid.ch
++  local time = (love.timer and love.timer.getTime and love.timer.getTime()) or 0
++
++  -- water everywhere first, with slow ripples
++  g.setColor(COLOR.water)
++  g.rectangle("fill", cam.x - vw / 2 - 4, cam.y - vh / 2 - 4, vw + 8, vh + 8)
++  for r = r0, r1 do
++    for c = c0, c1 do
++      if grid:typeAt(c, r) == "water" then
++        g.setColor(COLOR.ripple)
++        for i = 1, 5 do
++          local hx, hy = hash(c, r, i), hash(c, r, i + 9)
++          local x = c * cw + ((hx * cw + time * (5 + hy * 9)) % cw)
++          g.rectangle("fill", x, r * ch + hy * ch, 24 + hx * 40, 2)
++        end
++      end
++    end
++  end
++
++  -- land, curbs
++  for r = r0, r1 do
++    for c = c0, c1 do
++      local t = grid:typeAt(c, r)
++      local fill = FILL[t]
++      if fill then
++        g.setColor(fill)
++        g.rectangle("fill", c * cw, r * ch, cw + 1, ch + 1)
++      end
++    end
++  end
++
++  -- roads in three passes so neighbouring segments never overpaint each other's surface
++  local segs = {}
++  for m = r0, r1 + 1 do
++    for c = c0, c1 do local s = grid:segH(m, c); if s then segs[#segs + 1] = s end end
++  end
++  for k = c0, c1 + 1 do
++    for r = r0, r1 do local s = grid:segV(k, r); if s then segs[#segs + 1] = s end end
++  end
++  for _, s in ipairs(segs) do drawBase(g, grid, s) end
++  for _, s in ipairs(segs) do drawAsphalt(g, grid, s) end
++  for _, s in ipairs(segs) do drawMarkings(g, grid, s) end
++
++  -- curbs, alleys, trees
++  g.setLineWidth(2)
++  for r = r0, r1 do
++    for c = c0, c1 do
++      local b = grid:block(c, r)
++      if URBAN[b.type] or b.type == "staten" or b.type == "li" then
++        g.setColor(COLOR.curb)
++        g.rectangle("line", b.rect.x, b.rect.y, b.rect.w, b.rect.h)
++      end
++      if b.alley then
++        g.setColor(COLOR.alley)
++        g.rectangle("fill", b.alley.x, b.alley.y, b.alley.w, b.alley.h)
++      end
++    end
++  end
++  g.setLineWidth(1)
++  for r = r0, r1 do
++    for c = c0, c1 do
++      local b = grid:block(c, r)
++      if b.trees then drawTrees(g, b.trees) end
++    end
++  end
++  g.setColor(1, 1, 1)
++end
++
++-- ---------------------------------------------------------------- skyline pass
++local function shade(c, f) return c[1] * f, c[2] * f, c[3] * f end
++
++local function drawBuilding(g, b, cx, cy)
++  local k = b.h * PARALLAX
++  local x1, y1, x2, y2 = b.x, b.y, b.x + b.w, b.y + b.d
++  local function lift(px, py) return px + (px - cx) * k, py + (py - cy) * k end
++  local rx1, ry1 = lift(x1, y1)
++  local rx2, ry2 = lift(x2, y1)
++  local rx3, ry3 = lift(x2, y2)
++  local rx4, ry4 = lift(x1, y2)
++  local floors = math.min(14, math.floor(b.h / 55))
++
++  local function wall(ax, ay, bx, by, rax, ray, rbx, rby, f)
++    g.setColor(shade(b.color, f))
++    g.polygon("fill", ax, ay, bx, by, rbx, rby, rax, ray)
++    if floors > 1 then
++      g.setColor(0, 0, 0, 0.18)
++      for i = 1, floors - 1 do
++        local t = i / floors
++        g.line(ax + (rax - ax) * t, ay + (ray - ay) * t, bx + (rbx - bx) * t, by + (rby - by) * t)
++      end
++    end
++  end
++
++  if cy < y1 then wall(x1, y1, x2, y1, rx1, ry1, rx2, ry2, 0.72) end       -- north wall faces the camera
++  if cy > y2 then wall(x1, y2, x2, y2, rx4, ry4, rx3, ry3, 0.72) end       -- south
++  if cx < x1 then wall(x1, y1, x1, y2, rx1, ry1, rx4, ry4, 0.56) end       -- west
++  if cx > x2 then wall(x2, y1, x2, y2, rx2, ry2, rx3, ry3, 0.56) end       -- east
++  g.setColor(shade(b.color, b.tower and 1.0 or 1.06))
++  g.polygon("fill", rx1, ry1, rx2, ry2, rx3, ry3, rx4, ry4)
++end
++
++function Render.drawSkyline(g, grid, cam, vw, vh)
++  local c0, r0, c1, r1 = visibleRange(grid, cam, vw, vh, 1)
++  local list = {}
++  for r = r0, r1 do
++    for c = c0, c1 do
++      for _, lot in ipairs(grid:block(c, r).lots) do list[#list + 1] = lot end
++    end
++  end
++  local left, right = cam.x - vw / 2 - 200, cam.x + vw / 2 + 200
++  local top, bottom = cam.y - vh / 2 - 200, cam.y + vh / 2 + 200
++  for _, t in ipairs(grid.towers) do
++    if t.x > left and t.x < right and t.y > top and t.y < bottom then list[#list + 1] = t end
++  end
++  local function dist(b) return (b.x + b.w / 2 - cam.x) ^ 2 + (b.y + b.d / 2 - cam.y) ^ 2 end
++  for _, b in ipairs(list) do b.dist = dist(b) end
++  table.sort(list, function(a, b) return a.dist > b.dist end)   -- far first
++  for _, b in ipairs(list) do drawBuilding(g, b, cam.x, cam.y) end
++  g.setColor(1, 1, 1)
++end
++
++-- Debug: building footprints.
++function Render.drawCollisionRects(g, grid, cam, vw, vh)
++  local c0, r0, c1, r1 = visibleRange(grid, cam, vw, vh, 1)
++  g.setColor(1, 0.2, 0.2, 0.9)
++  g.setLineWidth(2)
++  for r = r0, r1 do
++    for c = c0, c1 do
++      for _, lot in ipairs(grid:block(c, r).lots) do g.rectangle("line", lot.x, lot.y, lot.w, lot.d) end
++    end
++  end
++  g.setLineWidth(1)
++  g.setColor(1, 1, 1)
++end
++
++Render.visibleRange = visibleRange
++return Render

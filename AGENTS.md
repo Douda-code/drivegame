@@ -12,7 +12,7 @@ immersive and vivid, NOT realistic. Buildings may be real 3D or faked (parallax 
 - `main.lua`         wiring only, keep thin
 - `conf.lua`         window config
 - `src/car.lua`      car physics + top-down sprite
-- `src/world.lua`    procedural city + fake-3D buildings
+- `src/world/`       the city: `map_data.lua` (ASCII map, edit this), `grid.lua` (roads/blocks/lots/queries), `render.lua` (ground + skyline passes), `init.lua` (facade). See `docs/WORLD.md`
 - `src/interior/` the cab. `init.lua` (components + shared state + draw order), `layout.lua` (all positions),
   `component.lua` (base class), `skin.lua` (optional PNG skins), and folders `cabin/` `gauges/` `controls/` `sticks/` `panels/`
 - `src/camera.lua`   follow cam

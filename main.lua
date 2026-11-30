@@ -1,6 +1,6 @@
 -- Entry point. Keep this thin: wiring only. Logic lives in src/.
 local Car         = require("src.car")
-local World       = require("src.world")
+local World       = require("src.world.init")
 local Interior    = require("src.interior.init")
 local Camera      = require("src.camera")
 local Pedestrians  = require("src.pedestrians")
@@ -10,10 +10,13 @@ local showCollisionDebug = false   -- F3 toggles the red collision boxes
 
 function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
-  car      = Car.new(0, 0)
   world    = World.new()
+  local spawnX, spawnY, spawnAngle = world:spawn()
+  car      = Car.new(spawnX, spawnY)
+  car.angle = spawnAngle
   interior = Interior.new()
   cam      = Camera.new()
+  cam.x, cam.y = spawnX, spawnY
   pedestrians = Pedestrians.new()
 end
 
@@ -22,7 +25,7 @@ function love.update(dt)
   cam:follow(car, dt)
   interior:update(dt, car)
   local w, h = love.graphics.getDimensions()
-  pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom)
+  pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom, world)
 end
 
 function love.draw()
@@ -36,9 +39,10 @@ function love.draw()
   love.graphics.translate(wx + ww / 2, wy + wh / 2)
   love.graphics.scale(cam.zoom)
   love.graphics.translate(-cam.x, -cam.y)
-  world:draw(cam, ww / cam.zoom, wh / cam.zoom)
+  world:drawGround(cam, ww / cam.zoom, wh / cam.zoom)
   pedestrians:draw()
   car:draw()
+  world:drawSkyline(cam, ww / cam.zoom, wh / cam.zoom)   -- tall buildings cover what is below them
   if showCollisionDebug then
     world:drawCollisionRects(cam, ww / cam.zoom, wh / cam.zoom)
     car:drawCollision()
@@ -50,7 +54,7 @@ function love.draw()
   interior:draw(w, h, car)
 
   love.graphics.setColor(1, 1, 1, 0.6)
-  love.graphics.print(("FPS %d  speed %.0f"):format(love.timer.getFPS(), car.speed), 8, 8)
+  love.graphics.print(("FPS %d  speed %.0f  %s"):format(love.timer.getFPS(), car.speed, (world:districtAt(car.x, car.y))), 8, 8)
 end
 
 function love.keypressed(k)
