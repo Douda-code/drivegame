@@ -51,6 +51,8 @@
 ## World (see docs/WORLD.md)
 - [x] Data-driven NYC-inspired map: 5 boroughs + NJ/Long Island, rivers, 9 bridges, parks, woods, avenues/streets/alleys
 - [x] Two-pass rendering (cars/people under tall buildings), terrain + building collision
+- [x] World split into data (map/config/districts/theme), logic (grid) and drawing (render/), with optional PNG textures (skin.lua)
+- [x] Road corners/intersections filled so no notches next to water
 - [ ] Traffic lights and signs at intersections
 - [ ] Light traffic on the lane graph (stop at signals, keep distance)
 - [ ] Pedestrians use crosswalks and walk signals

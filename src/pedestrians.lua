@@ -3,8 +3,8 @@
 local Pedestrians = {}
 Pedestrians.__index = Pedestrians
 
-local SIDEWALK = 36
-local PER_BLOCK = { manhattan = 4, bronx = 2, brooklyn = 3, queens = 2, nj = 1, staten = 1, li = 1 }
+local Districts = require("src.world.districts")
+local SIDEWALK = require("src.world.config").SIDEWALK
 local PALETTE = {
   { 0.95, 0.55, 0.25 }, { 0.3, 0.65, 0.95 }, { 0.75, 0.35, 0.85 }, { 0.95, 0.85, 0.35 }, { 0.45, 0.85, 0.55 },
 }
@@ -42,7 +42,7 @@ end
 function Pedestrians:update(dt, cam, viewWidth, viewHeight, world)
   local visible = {}
   for _, block in ipairs(world:visibleBlocks(cam, viewWidth, viewHeight)) do
-    local count = PER_BLOCK[block.type]
+    local count = Districts[block.type] and Districts[block.type].pedestrians
     if count and block.rect.w > SIDEWALK * 2 and block.rect.h > SIDEWALK * 2 then
       for index = 1, count do
         local key = block.c .. ":" .. block.r .. ":" .. index

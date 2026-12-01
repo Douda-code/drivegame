@@ -6,20 +6,17 @@
 --   roadV[k][r] = segment on vertical line k, row r      (N-S "avenues")
 --   roadH[m][c] = segment on horizontal line m, column c (E-W "streets")
 local Data = require("src.world.map_data")
+local Config = require("src.world.config")
+local Districts = require("src.world.districts")
 
 local Grid = {}
 Grid.__index = Grid
 
-Grid.LANE = 56        -- one traffic lane (the car is 32 px wide)
-Grid.SIDEWALK = 36
-Grid.ALLEY = 64
+Grid.LANE = Config.LANE
+Grid.SIDEWALK = Config.SIDEWALK
+Grid.ALLEY = Config.ALLEY
 
-local CLASSES = {
-  avenue = { lanes = 2, width = 56 * 4 },   -- 2 lanes each way
-  street = { lanes = 1, width = 56 * 2 },   -- 1 lane each way
-  alley  = { lanes = 1, width = 64 },
-  bridge = { lanes = 2, width = 56 * 4 },
-}
+local CLASSES = Config.roadClasses
 Grid.CLASSES = CLASSES
 
 local TYPES = {
@@ -38,40 +35,6 @@ end
 Grid.hash = hash
 
 local function lerp(a, b, t) return a + (b - a) * t end
-local function pick(list, t) return list[math.min(#list, math.floor(t * #list) + 1)] end
-
--- Building style per district. heights are "height units" (the renderer turns them into parallax).
-local PROFILES = {
-  manhattan = {
-    heights = { 420, 1100 }, bias = 2.0, lotW = { 150, 260 }, alley = 0.30,
-    colors = { { 0.42, 0.48, 0.56 }, { 0.58, 0.62, 0.66 }, { 0.66, 0.60, 0.52 }, { 0.30, 0.36, 0.44 }, { 0.72, 0.70, 0.64 } },
-  },
-  bronx = {
-    heights = { 140, 380 }, bias = 1.4, lotW = { 140, 240 }, alley = 0.20,
-    colors = { { 0.55, 0.40, 0.32 }, { 0.50, 0.48, 0.44 }, { 0.45, 0.42, 0.40 } },
-  },
-  brooklyn = {
-    heights = { 120, 300 }, bias = 1.2, lotW = { 110, 190 }, alley = 0.45,
-    colors = { { 0.50, 0.33, 0.26 }, { 0.58, 0.38, 0.30 }, { 0.46, 0.30, 0.28 }, { 0.62, 0.32, 0.26 } },
-  },
-  queens = {
-    heights = { 70, 220 }, bias = 1.3, lotW = { 200, 340 }, alley = 0.10,
-    colors = { { 0.66, 0.62, 0.54 }, { 0.58, 0.60, 0.56 }, { 0.70, 0.64, 0.52 } },
-  },
-  nj = {
-    heights = { 60, 220 }, bias = 1.5, lotW = { 200, 320 }, alley = 0,
-    colors = { { 0.52, 0.54, 0.58 }, { 0.60, 0.58, 0.54 } },
-  },
-  staten = {
-    houses = true, houseSize = 70, heights = { 40, 90 },
-    colors = { { 0.72, 0.62, 0.52 }, { 0.60, 0.68, 0.62 }, { 0.74, 0.70, 0.58 } },
-  },
-  li = {
-    houses = true, houseSize = 76, heights = { 36, 80 },
-    colors = { { 0.74, 0.70, 0.60 }, { 0.62, 0.66, 0.72 }, { 0.70, 0.60, 0.56 } },
-  },
-}
-Grid.PROFILES = PROFILES
 
 function Grid.new()
   local self = setmetatable({}, Grid)
@@ -110,12 +73,8 @@ local function roadType(a, b)
 end
 
 local function pickClass(axis, line, district)
-  if axis == "v" then                              -- N-S lines are avenues
-    if district == "manhattan" or district == "bronx" then return "avenue" end
-    if line % 3 == 0 then return "avenue" end
-    return "street"
-  end
-  if line % 4 == 0 then return "avenue" end        -- every 4th cross street is a main street
+  if axis == "v" and Config.allAvenueDistricts[district] then return "avenue" end   -- N-S lines are avenues
+  if line % Config.avenueEvery[axis] == 0 then return "avenue" end                   -- every Nth line is a main road
   return "street"
 end
 
@@ -196,18 +155,18 @@ function Grid:buildBlock(c, r)
   local S = Grid.SIDEWALK
   local inner = { x = rect.x + S, y = rect.y + S, w = rect.w - 2 * S, h = rect.h - 2 * S }
   local info = { c = c, r = r, type = t, rect = rect, inner = inner, lots = {} }
-  local profile = PROFILES[t]
+  local profile = Districts[t]
 
-  if t == "forest" then
-    info.trees = self:scatterTrees(rect, 150, c, r)
-  elseif t == "park" then
+  if profile and profile.trees and t == "forest" then
+    info.trees = self:scatterTrees(rect, profile.trees, c, r)
+  elseif profile and profile.trees then
     -- keep a sidewalk only on sides that actually have a road; merged parks run edge to edge
     local function inset(seg) return seg and S or 0 end
     local l, rt = inset(self:segV(c, r)), inset(self:segV(c + 1, r))
     local tp, bt = inset(self:segH(r, c)), inset(self:segH(r + 1, c))
-    info.trees = self:scatterTrees({ x = rect.x + l, y = rect.y + tp, w = rect.w - l - rt, h = rect.h - tp - bt }, 34, c, r)
-  elseif profile and inner.w > 0 and inner.h > 0 then
-    if profile.houses then self:buildHouses(info, profile) else self:buildRows(info, profile) end
+    info.trees = self:scatterTrees({ x = rect.x + l, y = rect.y + tp, w = rect.w - l - rt, h = rect.h - tp - bt }, profile.trees, c, r)
+  elseif profile and profile.buildings and inner.w > 0 and inner.h > 0 then
+    if profile.buildings == "houses" then self:buildHouses(info, profile) else self:buildRows(info, profile) end
   end
   return info
 end
@@ -235,8 +194,7 @@ function Grid:buildRows(info, profile)
       info.lots[#info.lots + 1] = {
         x = span[1] + (i - 1) * (lw + gap), y = inner.y, w = lw, d = inner.h,
         h = lerp(profile.heights[1], profile.heights[2], hr ^ profile.bias),
-        color = pick(profile.colors, hash(c + i, r + si, 30)),
-        district = info.type,
+        tone = hash(c + i, r + si, 30), district = info.type,
       }
     end
   end
@@ -257,7 +215,7 @@ function Grid:buildHouses(info, profile)
         info.lots[#info.lots + 1] = {
           x = ox + i * pitch + (pitch - w) / 2, y = oy + j * pitch + (pitch - d) / 2, w = w, d = d,
           h = lerp(profile.heights[1], profile.heights[2], hash(c * 3 + i, r + j * 5, 53)),
-          color = pick(profile.colors, hash(c + i * 3, r + j, 54)), district = info.type,
+          tone = hash(c + i * 3, r + j, 54), district = info.type,
         }
       end
     end
@@ -290,7 +248,7 @@ function Grid:buildPylons()
           cx = b.line * self.cw + side * (width / 2 + 22)
           cy = (b.from + len * f) * self.ch
         end
-        self.towers[#self.towers + 1] = { x = cx - 14, y = cy - 14, w = 28, d = 28, h = 520, color = { 0.55, 0.22, 0.16 }, tower = true }
+        self.towers[#self.towers + 1] = { x = cx - 14, y = cy - 14, w = 28, d = 28, h = 520, tower = true }
       end
     end
   end
@@ -305,6 +263,11 @@ function Grid:isRoad(x, y)
   local m = math.floor(y / ch + 0.5)
   seg = self:segH(m, math.floor(x / cw))
   if seg and math.abs(y - m * ch) <= seg.width / 2 then return true, seg end
+  local nk, nm = math.floor(x / cw + 0.5), math.floor(y / ch + 0.5)
+  local vw, hw = self:nodeWidth("v", nk, nm), self:nodeWidth("h", nk, nm)
+  if vw > 0 and hw > 0 and math.abs(x - nk * cw) <= vw / 2 and math.abs(y - nm * ch) <= hw / 2 then
+    return true, { class = "node", width = math.max(vw, hw) }       -- intersection / corner square
+  end
   local c, r = math.floor(x / cw), math.floor(y / ch)
   local alley = self:block(c, r).alley
   if alley and x >= alley.x and x <= alley.x + alley.w and y >= alley.y and y <= alley.y + alley.h then

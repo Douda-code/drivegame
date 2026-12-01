@@ -3,7 +3,7 @@
 --   world:collidesOrientedBox(...)         terrain (water/parks/woods off-road) + building footprints
 --   world:spawn(), world:districtAt(x, y), world:visibleBlocks(cam, vw, vh)
 local Grid = require("src.world.grid")
-local Render = require("src.world.render")
+local Render = require("src.world.render.init")
 
 local World = {}
 World.__index = World
