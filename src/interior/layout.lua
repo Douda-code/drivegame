@@ -66,6 +66,12 @@ function Layout.new(w, h)
   local gpsCX = wallX + gpsArm + gpsH / 2
   local gpsCY = wsY + wsH - h * 0.035 - gpsBoxH / 2
 
+  -- Rear-view mirror: bracketed to the middle of the right pillar, hanging over the right of the glass.
+  local mirrorW, mirrorH, mirrorArm = w * 0.28, h * 0.18, w * 0.03
+  local plateT = math.max(6, mirrorH * 0.07)
+  local wallRightX = wsX + wsW + (w - (wsX + wsW)) * 0.45
+  local mirrorX = wallRightX - mirrorArm - plateT / 2 - mirrorW
+
   -- Switch bay: button bank over sliders/rollers.
   local S = inner.switches
   local controlsH = h * 0.09
@@ -87,7 +93,7 @@ function Layout.new(w, h)
     -- GPS is bolted to the left wall, lower left of the windshield (hero screen).
     navigation = {
       x = gpsCX - gpsW / 2, y = gpsCY - gpsH / 2, w = gpsW, h = gpsH,
-      mount = "wall", armLength = gpsArm, tilt = gpsTilt,   -- tilt in degrees; negative = turned left
+      mount = "wall", armLength = gpsArm, tilt = gpsTilt, flipX = true,   -- tilt in degrees; negative = turned left
     },
     -- Center stack: CB (handset on its hook beside it), FM radio, A/C.
     cbRadio = {
@@ -101,8 +107,10 @@ function Layout.new(w, h)
     },
     taxiMeter = { x = T.x, y = T.y, w = T.w, h = meterH },
     glovebox = { x = T.x, y = T.y + meterH + rowGap, w = T.w, h = T.h - meterH - rowGap },
-    -- the mirror hangs in the air from the roof and covers part of the street
-    mirror = { x = w * 0.57, y = h * 0.115, w = w * 0.28, h = h * 0.18 },
+    -- the mirror hangs from the right wall on a short bracket (like the GPS) and covers part of the street
+    mirror = { x = mirrorX, y = h * 0.115, w = mirrorW, h = mirrorH, armLength = mirrorArm },
+    -- The signal ahead, glimpsed through the top-left of the glass, right under the sun visor's reach.
+    signalView = { x = wsX + w * 0.07, y = wsY + h * 0.035, w = h * 0.045, h = h * 0.115 },
     switches = { x = S.x, y = S.y, w = S.w, h = S.h - controlsH - rowGap },
     dashboardControls = { x = S.x, y = S.y + S.h - controlsH, w = S.w, h = controlsH },
   }, Layout)

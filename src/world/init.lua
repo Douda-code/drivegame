@@ -4,19 +4,26 @@
 --   world:spawn(), world:districtAt(x, y), world:visibleBlocks(cam, vw, vh)
 local Grid = require("src.world.grid")
 local Render = require("src.world.render.init")
+local Signals = require("src.world.signals")
 
 local World = {}
 World.__index = World
 
 function World.new()
-  return setmetatable({ grid = Grid.new() }, World)
+  local grid = Grid.new()
+  return setmetatable({ grid = grid, signals = Signals.new(grid) }, World)
 end
+
+function World:update(dt) self.signals:update(dt) end
+
+-- Nearest traffic light / stop sign straight ahead of a vehicle (nil when none is near).
+function World:controlAhead(x, y, angle) return self.signals:ahead(x, y, angle) end
 
 function World:spawn() return self.grid:spawn() end
 function World:districtAt(x, y) return self.grid:districtAt(x, y) end
 function World:isRoad(x, y) return self.grid:isRoad(x, y) end
 
-function World:drawGround(cam, vw, vh) Render.drawGround(love.graphics, self.grid, cam, vw, vh) end
+function World:drawGround(cam, vw, vh) Render.drawGround(love.graphics, self.grid, cam, vw, vh, self.signals) end
 function World:drawSkyline(cam, vw, vh) Render.drawSkyline(love.graphics, self.grid, cam, vw, vh) end
 function World:drawCollisionRects(cam, vw, vh) Render.drawCollisionRects(love.graphics, self.grid, cam, vw, vh) end
 

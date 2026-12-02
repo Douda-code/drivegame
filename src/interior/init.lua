@@ -20,6 +20,7 @@ local Glovebox = require("src.interior.panels.glovebox")
 local Bays = require("src.interior.cabin.bays")
 local RearviewMirror = require("src.interior.cabin.rearview_mirror")
 local Wipers = require("src.interior.cabin.wipers")
+local SignalView = require("src.interior.cabin.signal_view")
 local ButtonBank = require("src.interior.controls.button_bank")
 local Radio = require("src.interior.panels.radio")
 local CBRadio = require("src.interior.panels.cb_radio")
@@ -35,6 +36,7 @@ local ORDER = {
   { key = "dashboard",         rect = "screen" },
   { key = "bays",              rect = "screen" },
   { key = "mirror",            rect = "mirror" },
+  { key = "signalView",        rect = "signalView" },   -- before the visor: a lowered visor hides it
   { key = "sunVisors",         rect = "screen" },
   { key = "cbRadio",           rect = "cbRadio" },
   { key = "navigation",        rect = "navigation" },
@@ -62,6 +64,7 @@ function Interior.new()
     dashboard = Dashboard.new(),
     bays = Bays.new(),
     mirror = RearviewMirror.new(),
+    signalView = SignalView.new(),
     switches = ButtonBank.new(),
     glovebox = Glovebox.new(),
     sunVisors = SunVisors.new(),
@@ -114,6 +117,9 @@ function Interior:toggleTurnSignal(side) self.turnSignal:toggle(side) end
 function Interior:toggleSunVisor(side) self.sunVisors:toggle(side) end
 function Interior:toggleDebug() self.debug = not self.debug end
 
+-- Traffic light / stop sign ahead (from world:controlAhead), or nil. Drives the signal view under the visor.
+function Interior:setControl(control) self.control = control end
+
 -- Clients riding in the back seat show up as silhouettes in the mirror.
 -- list = { { id = "mrs-k", seat = "left" | "center" | "right" }, ... }
 function Interior:setPassengers(list) self.components.mirror:setPassengers(list) end
@@ -140,6 +146,7 @@ function Interior:buildState(car, layout)
     wheelRotation = self.wheelRotation,
     mode = self.selectorMode,
     gear = self.shifter:gear(),
+    control = self.control,
     signalLeft = self.turnSignal:isLit("left"),
     signalRight = self.turnSignal:isLit("right"),
     switches = self.switches,
@@ -148,7 +155,8 @@ end
 
 function Interior:update(dt, car)
   self.t = self.t + dt
-  self.needle = self.needle + ((math.abs(car.speed) / 520) - self.needle) * (1 - math.exp(-8 * dt))
+  local mph = car.mph and car:mph() or 0           -- the dial reads 0-100 mph
+  self.needle = self.needle + (math.min(1, mph / 100) - self.needle) * (1 - math.exp(-8 * dt))
   self.rpmNeedle = self.rpmNeedle + ((car.rpm or 0.08) - self.rpmNeedle) * (1 - math.exp(-6 * dt))
   self.wheelRotation = self.wheelRotation
     + (car.steer * 1.4 - self.wheelRotation) * (1 - math.exp(-10 * dt))

@@ -8,8 +8,9 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
 |---|---|---|---|---|
 | Bay bezels (4 dash bays) | `cabin/bays.lua` | placeholder | `bays` (later) | art: bezel/panel textures; labels |
 | Dashboard, pillars, roof | `cabin/dashboard.lua` | placeholder | `dash_base` (full screen, transparent windshield hole) | real art; tied to windshield layout |
-| Rear-view mirror (hangs over the glass; passenger silhouettes) | `cabin/rearview_mirror.lua` | working | none yet | no client system feeds it yet (P = demo); eye glints, reactions, per-client art |
-| Driver sun visor (V) | `cabin/sun_visors.lua` | working | none yet | art |
+| Signal view (light/sign ahead, top-left under the visor) | `cabin/signal_view.lua` | working | none yet | real art; only appears near a controlled intersection |
+| Rear-view mirror (bracketed to the right wall like the GPS; passenger silhouettes) | `cabin/rearview_mirror.lua` | working | none yet | no client system feeds it yet (P = demo); eye glints, reactions, per-client art |
+| Driver sun visor (V, beige) | `cabin/sun_visors.lua` | working | none yet | art; colours are `visor*` in `palette.lua` |
 | Speedometer | `gauges/speedometer.lua` | working | layered (face + needle) | art |
 | RPM gauge | `gauges/rpm.lua` | working | layered | art |
 | Fuel gauge | `gauges/fuel.lua` | placeholder | layered | **car has no fuel**: needle always full |
@@ -25,7 +26,7 @@ Art drops into `assets/sprites/interior/<skin>.png`; if the file exists it repla
 | Rollers + sliders | `controls/dashboard_controls.lua` | placeholder | `dashboard_controls` | not draggable; no effect |
 | FM radio | `panels/radio.lua` | placeholder | `radio` | no tuning, no audio |
 | CB radio + mic (center stack) | `panels/cb_radio.lua` | placeholder | `cb_radio` | no interaction/audio |
-| GPS (bolted to the left wall, hero) | `panels/navigation.lua` | placeholder | `navigation` | route is fake; should become the real city map + CRT look |
+| GPS (bolted to the left wall, flipped left-right, hero) | `panels/navigation.lua` | placeholder | `navigation` | route is fake; should become the real city map + CRT look |
 | Glovebox + cab badge | `panels/glovebox.lua` | placeholder | `glovebox` | does not open |
 | Taxi fare meter (mouse) | `panels/taxi_meter.lua` | working | none yet | no passengers/trips in the world yet |
 

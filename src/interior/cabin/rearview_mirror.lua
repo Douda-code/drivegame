@@ -1,10 +1,11 @@
--- Big rear-view mirror in the roof strip. It is a gameplay surface: passengers (clients) appear
+-- Big rear-view mirror hanging from the right wall. It is a gameplay surface: passengers (clients) appear
 -- in it as dark silhouettes on the back seat, so pickups, moods and stories can play out here.
 -- API: setPassengers({ {id="mrs-k", seat="left"|"center"|"right"}, ... }), cycleDemo()
 -- Silhouette style (hat / long hair / cap / plain) is derived from the passenger id, so each
 -- client keeps a recognisable shape. Replace the drawing later with a skin or per-client art.
 local Component = require("src.interior.component")
 local P = require("src.interior.palette")
+local Mount = require("src.interior.mount")
 
 local Mirror = Component.extend("rearview_mirror", { status = "working" })
 
@@ -76,13 +77,12 @@ function Mirror:draw(g, rect, state)
   local cx = x + w / 2
   local r = h * 0.16
 
-  -- mounting stem and ball joint from the roof
-  g.setColor(P.steel_dark)
-  g.rectangle("fill", cx - w * 0.012, 0, w * 0.024, y + h * 0.12)
-  g.setColor(P.panel_light)
-  g.rectangle("fill", cx - w * 0.006, 0, w * 0.012, y + h * 0.10)
-  g.setColor(P.steel_dark)
-  g.circle("fill", cx, y + h * 0.04, w * 0.02)
+  -- bracket to the right wall: the same arm and screwed plate as the GPS, turned sideways
+  g.push()
+  g.translate(x + w, y + h * 0.5)
+  g.rotate(math.pi / 2)
+  Mount.draw(g, 0, 0, rect.armLength or w * 0.03, h * 0.10, h * 0.62, math.max(6, h * 0.07))
+  g.pop()
 
   -- housing
   g.setColor(0, 0, 0, 0.5)

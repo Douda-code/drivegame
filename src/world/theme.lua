@@ -43,6 +43,13 @@ Theme.markings = {
   dashLength = 26, dashPeriod = 48, centreGap = 4, laneOffset = Config.LANE,
 }
 
+Theme.signals = {
+  housing = { 0.06, 0.06, 0.07 }, pole = { 0.14, 0.14, 0.15 }, off = { 0.17, 0.12, 0.12 },
+  red = { 0.95, 0.20, 0.18 }, yellow = { 0.98, 0.78, 0.18 }, green = { 0.25, 0.90, 0.45 },
+  signRed = { 0.78, 0.12, 0.12 }, signWhite = { 0.95, 0.95, 0.92 },
+  headW = 14, headH = 38, lampRadius = 5, cornerOffset = 18, stopRadius = 11,
+}
+
 Theme.seawallExtra = 10       -- how far the seawall sticks out past a shore road
 Theme.deckExtra = 8           -- bridge deck beyond the asphalt
 
@@ -57,6 +64,8 @@ Theme.textures = {
   wall = "wall_%s",             -- tiling (u across, v up); wall_manhattan, ...
   roof = "roof_%s",             -- tiling
   tree = "tree",                -- single sprite, drawn centred
+  signal = "signal_%s",         -- sprite per state: signal_red / signal_yellow / signal_green (drawn per approach)
+  stopSign = "stop_sign",       -- sprite
 }
 
 function Theme.buildingColor(district, tone)

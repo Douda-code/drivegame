@@ -33,3 +33,4 @@ Mouse = taxi meter buttons and the left switch bank (click to latch). F3 = colli
 7. Record decisions (and why) in `docs/DESIGN.md`.
 8. Style: 2-space indent, `local` everything, comments explain *why*.
 9. Interior parts follow the contract in `src/interior/component.lua` and are listed in `docs/INTERIOR_COMPONENTS.md`. Keep that table's status column honest (working vs placeholder).
+10. Speeds/accelerations are written in real units via `src/units.lua`; signals live in `src/world/signals.lua`. For a fresh chat/session read `docs/HANDOFF.md` first.

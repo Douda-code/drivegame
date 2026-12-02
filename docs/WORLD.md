@@ -8,7 +8,8 @@ Space: world px. Car 56x32, lane 56, sidewalk 36. One block (cell) is 760 x 420 
 | I want to... | Edit |
 |---|---|
 | reshape the city (land, water, parks, bridges, spawn, named areas) | `src/world/map_data.lua` (ASCII map) |
-| change road widths, lane size, sidewalk, which lines are avenues | `src/world/config.lua` |
+| change road widths, lane size, sidewalk, which lines are avenues, **signal timing / HUD range** | `src/world/config.lua` |
+| change who gets a traffic light or stop sign, or what a light shows | `src/world/signals.lua` (logic) / `render/signals.lua` (art) |
 | change how a district is built (heights, lot sizes, alleys, trees, people per block) | `src/world/districts.lua` |
 | change any colour, shading, marking size, parallax strength | `src/world/theme.lua` |
 | use real art instead of flat colours | drop PNGs in `assets/sprites/world/` (names in `theme.lua`, loader in `skin.lua`) |
@@ -20,7 +21,8 @@ src/world/
   map_data.lua   the map            config.lua   geometry/road rules     districts.lua  generation numbers
   theme.lua      colours + texture names           skin.lua     optional PNG loader
   grid.lua       roads, blocks, lots, queries (no drawing)
-  render/        init.lua (two passes) terrain.lua roads.lua skyline.lua
+  signals.lua    traffic lights / stop signs: who has one, what it shows, what is ahead (no drawing)
+  render/        init.lua (two passes) terrain.lua roads.lua skyline.lua signals.lua
   init.lua       World facade used by main.lua, the car and pedestrians
 ```
 
@@ -49,6 +51,10 @@ Drawn: asphalt, double-yellow centre, white lane dashes, zebra crosswalks and st
 | Staten Island / Long Island | 40-90 detached houses | | woods inside |
 | NJ | 60-220 | 200-320 | |
 
+## Traffic signals (`signals.lua`, `render/signals.lua`)
+Intersections with 3+ legs: an avenue crossing anything gets a **traffic light** (250 today), street-street gets a **stop sign** (135). One full cycle shows green 12 s, yellow 3 s, all-red 1 s for one road, then the same for the other; each intersection has its own random offset. `signals:stateAt(k, m, axis)` gives `green/yellow/red/stop`; `signals:ahead(x, y, angle)` gives the nearest control straight ahead (used by the HUD, later by traffic). Heads are drawn on each approach's near-right corner (placeholder shapes; optional `signal_red/yellow/green.png`, `stop_sign.png`). Timing and the HUD range are in `config.lua` (`signals`).
+The driver sees it in the cab: `interior/cabin/signal_view.lua` shows the light/sign ahead at the top-left of the glass, under the sun visor, only when it is near (a lowered visor hides it). `main.lua` feeds it from `world:controlAhead`.
+
 ## Rendering
 Two passes so things sit correctly under tall buildings: `world:drawGround` (water, land, roads, trees), then entities (people, cars), then `world:drawSkyline` (buildings and bridge pylons with parallax, far to near, only the walls facing the camera). Collision: water, forest and parks are solid unless a road/bridge covers the point; buildings are solid; sidewalks are drivable.
 
@@ -64,6 +70,7 @@ Every drawable has a flat-colour placeholder in `theme.lua`. If a PNG with the r
 | `wall_<district>.png` | building walls | seamless; u across, v up; tinted by the building colour, so greyscale works best |
 | `roof_<district>.png` | roofs | seamless tile, tinted |
 | `tree.png` | park/forest trees | single sprite with alpha, drawn centred |
+| `signal_red.png`, `signal_yellow.png`, `signal_green.png`, `stop_sign.png` | traffic light heads (one sprite per state) and stop signs | single sprites; the light sprite is drawn rotated for E-W approaches |
 
 One repeat covers `Theme.tileSize` world px (128). Tiles are aligned to world coordinates, so they continue seamlessly across blocks. Moving parts (cars, people) are not covered here.
 
@@ -74,9 +81,9 @@ One repeat covers `Theme.tileSize` world px (128). Tiles are aligned to world co
 Every bridge joins land at both ends; every road intersection is reachable from the spawn (420 today); no building lot touches a road; every intersection/corner square is road; bridges are drivable end to end; water, parks and buildings block the car.
 
 ## Next
-1. Traffic lights and signs at intersections (stop lines and crosswalks are already painted).
-2. Light traffic on the lane graph, stopping at signals and behind other cars.
-3. Pedestrians crossing at crosswalks on the walk signal.
+1. Light traffic on the lane graph, stopping at signals/stop signs and behind other cars.
+2. Pedestrians crossing at crosswalks on the walk signal; walk/don't-walk lamps.
+3. More signs (speed limit, one-way, street names).
 4. Street names/addresses for GPS routing and missions.
 5. Skyline detail (setbacks, rooftops), night lighting, weather.
 6. Highways/tunnels, one-way streets, parking, landmarks.

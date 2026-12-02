@@ -1,44 +1,56 @@
--- Arcade car model. angle 0 = facing +x. Units: px, px/s.
+-- Car model in real units (see src/units.lua). angle 0 = facing +x; speed is px/s internally,
+-- shown to the player in mph. A 1971 taxi: heavy, slow to build speed, 100 mph flat out.
+local Units = require("src.units")
+
 local Car = {}
 Car.__index = Car
 
-local MAX_SPEED, ACCEL, BRAKE, DRAG = 520, 300, 520, 0.6
+Car.TOP_SPEED_MPH = 100
+local TOP_SPEED = Units.mphToPx(Car.TOP_SPEED_MPH)
+local REVERSE_TOP = Units.mphToPx(12)
+local ACCEL = Units.metersToPx(2.4)         -- m/s^2 from rest: 0-60 mph in ~13 s, ~95 mph after ~35 s
+local BRAKE = Units.metersToPx(7.0)         -- hard braking: 60 mph to a stop in ~4 s
+local ROLLING = Units.metersToPx(0.4)       -- rolling resistance while coasting
+local WHEELBASE = Units.metersToPx(3.05)
+local STEER_LOCK = math.rad(32)             -- front wheel angle at a crawl
+local LOCK_SPEED = Units.mphToPx(35)        -- steering lock halves around here
+local LATERAL_MAX = Units.metersToPx(8.0)   -- about 0.8 g of cornering grip
+
 local GEAR_COUNT = 5
-local GEAR_RATIOS = { 1.00, 0.82, 0.66, 0.52, 0.40 }
-local GEAR_MAX_SPEEDS = { 95, 185, 285, 395, MAX_SPEED }
-local DOWNSHIFT_HYSTERESIS = 0.78
-local RPM_RISE_RATE, RPM_FALL_RATE = 0.75, 1.3
-local RPM_SHIFT_POINTS = { 0.30, 0.45, 0.60, 0.75 }
+local GEAR_TOP = { 0.18, 0.36, 0.55, 0.76, 1.00 }   -- fraction of top speed where each gear runs out
+local UPSHIFT_AT, DOWNSHIFT_HYSTERESIS = 0.85, 0.78
+local RPM_RISE, RPM_FALL = 4.0, 3.0
 
-local function updateGear(car, accelerating)
-  local absSpeed = math.abs(car.speed)
-  local shiftedUp = false
+local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
-  if accelerating then
-    while car.gear < GEAR_COUNT and car.rpm >= RPM_SHIFT_POINTS[car.gear] do
-      car.gear = car.gear + 1
-      shiftedUp = true
-    end
-  else
-    while car.gear > 1 and absSpeed < GEAR_MAX_SPEEDS[car.gear - 1] * DOWNSHIFT_HYSTERESIS do
-      car.gear = car.gear - 1
-    end
+-- Gear and revs follow the road speed (engine speed is road speed divided by the gear's range).
+local function updateGearAndRPM(car, dt, accelerating)
+  local speed = math.abs(car.speed)
+  local function ratio() return speed / (GEAR_TOP[car.gear] * TOP_SPEED) end
+  if accelerating or ratio() > 1 then
+    while car.gear < GEAR_COUNT and ratio() >= UPSHIFT_AT do car.gear = car.gear + 1 end
   end
-
-  return shiftedUp
+  while car.gear > 1 and speed < GEAR_TOP[car.gear - 1] * TOP_SPEED * DOWNSHIFT_HYSTERESIS do
+    car.gear = car.gear - 1
+  end
+  local target = clamp(0.12 + 0.88 * math.min(1, ratio()) + (accelerating and 0.05 or 0), 0.08, 1)
+  local rate = target > car.rpm and RPM_RISE or RPM_FALL
+  car.rpm = car.rpm + (target - car.rpm) * (1 - math.exp(-rate * dt))
 end
 
-local function updateRPM(car, dt, accelerating, shiftedUp)
-  -- Engine revs respond to throttle input, while speed remains a separate reading.
-  if shiftedUp then
-    car.rpm = 0.08
-  end
+-- Throttle: push shrinks to nothing at top speed (drag). Reverse is slower and limited.
+local function driveForward(speed, dt)
+  return speed + math.max(0, ACCEL * (1 - (speed / TOP_SPEED) ^ 2)) * dt
+end
 
-  if accelerating then
-    car.rpm = math.min(1, car.rpm + RPM_RISE_RATE * dt)
-  else
-    car.rpm = math.max(0.08, car.rpm - RPM_FALL_RATE * dt)
-  end
+local function driveReverse(speed, dt)
+  return speed - math.max(0, ACCEL * 0.7 * (1 - (math.abs(speed) / REVERSE_TOP) ^ 2)) * dt
+end
+
+local function coast(speed, dt)
+  local magnitude = math.abs(speed)
+  magnitude = math.max(0, magnitude - (ROLLING + ACCEL * (magnitude / TOP_SPEED) ^ 2) * dt)
+  return speed < 0 and -magnitude or magnitude
 end
 
 local function brakeToStop(speed, dt)
@@ -55,12 +67,14 @@ function Car.new(x, y)
   }, Car)
 end
 
+-- Speed in mph (always positive).
+function Car:mph() return Units.pxToMph(math.abs(self.speed)) end
+
 function Car:update(dt, kb, world, driveState)
   local up    = kb.isDown("w", "up")
   local down  = kb.isDown("s", "down")
   local left  = kb.isDown("a", "left")
   local right = kb.isDown("d", "right")
-  local gearRatio = GEAR_RATIOS[self.gear]
   local manualSelector = driveState and driveState.mode == "M"
   local accelerating = up and not down
   local acceleratingInGear = accelerating
@@ -74,29 +88,34 @@ function Car:update(dt, kb, world, driveState)
     if up and direction ~= 0 then
       if self.speed * direction < 0 then
         self.speed = brakeToStop(self.speed, dt)
+      elseif direction > 0 then
+        self.speed = driveForward(self.speed, dt)
       else
-        self.speed = self.speed + direction * ACCEL * gearRatio * dt
+        self.speed = driveReverse(self.speed, dt)
       end
     elseif down then
       self.speed = brakeToStop(self.speed, dt)
     else
-      self.speed = self.speed * (1 - DRAG * dt)
+      self.speed = coast(self.speed, dt)
     end
   elseif up then
-    self.speed = self.speed + ACCEL * gearRatio * dt
+    if self.speed < 0 then self.speed = brakeToStop(self.speed, dt) else self.speed = driveForward(self.speed, dt) end
   elseif down then
-    self.speed = self.speed - (self.speed > 0 and BRAKE or ACCEL * 0.6) * dt
+    if self.speed > 0 then self.speed = brakeToStop(self.speed, dt) else self.speed = driveReverse(self.speed, dt) end
   else
-    self.speed = self.speed * (1 - DRAG * dt)
+    self.speed = coast(self.speed, dt)
   end
-  self.speed = math.max(-MAX_SPEED * 0.3, math.min(MAX_SPEED, self.speed))
+  self.speed = clamp(self.speed, -REVERSE_TOP, TOP_SPEED)
 
   local target = (right and 1 or 0) - (left and 1 or 0)
   self.steer = self.steer + (target - self.steer) * (1 - math.exp(-8 * dt))
 
-  -- steering authority drops a little at high speed
-  local grip = 1 - 0.5 * math.abs(self.speed) / MAX_SPEED
-  self.angle = self.angle + self.steer * 2.2 * grip * (self.speed / MAX_SPEED) * dt * 2
+  -- Bicycle model: yaw rate = speed / wheelbase * tan(wheel angle). The lock shrinks with speed and
+  -- cornering is capped at ~0.8 g, so high speed means wide, slow turns.
+  local lock = STEER_LOCK / (1 + (self.speed / LOCK_SPEED) ^ 2)
+  local yaw = (self.speed / WHEELBASE) * math.tan(self.steer * lock)
+  local maxYaw = LATERAL_MAX / math.max(math.abs(self.speed), 1)
+  self.angle = self.angle + clamp(yaw, -maxYaw, maxYaw) * dt
 
   local previousX, previousY = self.x, self.y
   local dx = math.cos(self.angle) * self.speed * dt
@@ -120,8 +139,7 @@ function Car:update(dt, kb, world, driveState)
     self.speed = 0
   end
 
-  local shiftedUp = updateGear(self, acceleratingInGear)
-  updateRPM(self, dt, accelerating, shiftedUp)
+  updateGearAndRPM(self, dt, acceleratingInGear)
 end
 
 -- Placeholder top-down car sprite (swap for assets/sprites/car.png later)

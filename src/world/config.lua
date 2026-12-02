@@ -11,6 +11,10 @@ return {
     bridge = { lanes = 2, width = 56 * 4 },
   },
 
+  -- Traffic signals: avenue crossings get lights, street-street crossings (3+ legs) get stop signs.
+  -- One full cycle shows green/yellow for one road, then the other; times in seconds.
+  signals = { green = 12, yellow = 3, allRed = 1, range = 520 },   -- range: how far ahead the HUD notices them (px)
+
   -- N-S lines in these districts are all avenues; elsewhere every Nth line is one (E-W lines: main streets).
   allAvenueDistricts = { manhattan = true, bronx = true },
   avenueEvery = { v = 3, h = 4 },

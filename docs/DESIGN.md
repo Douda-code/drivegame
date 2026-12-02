@@ -59,3 +59,9 @@ The mirror is big on purpose. Clients riding in the back seat appear in it as da
 ## The city (decided)
 New York inspired, five boroughs as districts (Manhattan, Bronx, Brooklyn, Queens, Staten Island) plus New Jersey and Long Island at the edges, separated by rivers and joined by bridges. High-rises in Manhattan, brownstones in Brooklyn, low-rise Queens, houses and woods on Staten Island. Avenues (multi-lane) and streets on a grid, alleys through some blocks, parks and forest. Taxi game first; traffic, signs and crosswalks come next. Details in `docs/WORLD.md`.
 
+## Driving model and units (decided)
+`src/units.lua` ties pixels to metres (10 px per metre; one constant). Speed is shown in mph and the model is in real units: a heavy 1971 taxi, 0-60 mph in about 13 s, 100 mph top speed reached only after about 50 s, hard braking 60 to 0 in about 4 s, cornering capped at about 0.8 g with steering lock shrinking at speed. Gears and revs follow road speed. Retune in `src/car.lua` (top of the file) or change the scale in `units.lua`.
+
+## Traffic signals in the cab (decided)
+You cannot see overhead lights from a top-down view, so the light or stop sign ahead appears at the top-left of the glass under the sun visor (like glimpsing it through the upper windshield) when you are near it. The sun visor hides it when lowered. The in-world signal heads are separate placeholder art (see docs/WORLD.md).
+

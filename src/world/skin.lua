@@ -35,12 +35,12 @@ function Skin.tile(g, name, x, y, w, h, tileSize, scrollX, scrollY)
 end
 
 -- A single sprite centred on (cx, cy), scaled to `size` px wide.
-function Skin.sprite(g, name, cx, cy, size)
+function Skin.sprite(g, name, cx, cy, size, rotation)
   local img = Skin.image(name)
   if not img then return false end
   local iw, ih = img:getDimensions()
   local s = size / iw
-  g.draw(img, cx, cy, 0, s, s, iw / 2, ih / 2)
+  g.draw(img, cx, cy, rotation or 0, s, s, iw / 2, ih / 2)
   return true
 end
 

@@ -53,7 +53,8 @@
 - [x] Two-pass rendering (cars/people under tall buildings), terrain + building collision
 - [x] World split into data (map/config/districts/theme), logic (grid) and drawing (render/), with optional PNG textures (skin.lua)
 - [x] Road corners/intersections filled so no notches next to water
-- [ ] Traffic lights and signs at intersections
+- [x] Traffic lights and stop signs at intersections (placeholder art) + HUD signal view under the visor
+- [x] Real-units driving model (mph, slow acceleration, 100 mph top)
 - [ ] Light traffic on the lane graph (stop at signals, keep distance)
 - [ ] Pedestrians use crosswalks and walk signals
 - [ ] Street names/addresses and GPS routing on the road graph

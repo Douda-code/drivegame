@@ -5,6 +5,7 @@
 local Terrain = require("src.world.render.terrain")
 local Roads = require("src.world.render.roads")
 local Skyline = require("src.world.render.skyline")
+local RoadSignals = require("src.world.render.signals")
 
 local Render = {}
 
@@ -22,12 +23,13 @@ local function view(grid, cam, vw, vh)
   }
 end
 
-function Render.drawGround(g, grid, cam, vw, vh)
+function Render.drawGround(g, grid, cam, vw, vh, signals)
   local v = view(grid, cam, vw, vh)
   Terrain.drawWater(g, grid, v)
   Terrain.drawLand(g, grid, v)
   Roads.draw(g, grid, v)
   Terrain.drawDecor(g, grid, v)
+  RoadSignals.draw(g, grid, signals, v)
   g.setColor(1, 1, 1)
 end
 

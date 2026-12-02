@@ -23,6 +23,8 @@ end
 function love.update(dt)
   car:update(dt, love.keyboard, world, interior:driveState())
   cam:follow(car, dt)
+  world:update(dt)
+  interior:setControl(world:controlAhead(car.x, car.y, car.angle))
   interior:update(dt, car)
   local w, h = love.graphics.getDimensions()
   pedestrians:update(dt, cam, w / cam.zoom, h / cam.zoom, world)
@@ -54,7 +56,7 @@ function love.draw()
   interior:draw(w, h, car)
 
   love.graphics.setColor(1, 1, 1, 0.6)
-  love.graphics.print(("FPS %d  speed %.0f  %s"):format(love.timer.getFPS(), car.speed, (world:districtAt(car.x, car.y))), 8, 8)
+  love.graphics.print(("FPS %d  %3.0f mph  %s"):format(love.timer.getFPS(), car:mph(), (world:districtAt(car.x, car.y))), 8, 8)
 end
 
 function love.keypressed(k)

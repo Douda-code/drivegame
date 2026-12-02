@@ -1,5 +1,6 @@
 -- Driver-side roof visor (the passenger visor was removed). Folds down over the glass when toggled.
 local Component = require("src.interior.component")
+local P = require("src.interior.palette")
 local SunVisors = Component.extend("sun_visors", { status = "working", debug = false })
 
 function SunVisors.new()
@@ -24,27 +25,27 @@ local function drawVisor(g, x, hingeY, width, height, progress)
   -- Limit the fold travel so most of the visor stays close to the roof edge.
   local y = hingeY - height + (height * 0.90 * progress)
 
-  -- The roof-side mounting strip and the visor leaf share one padded finish.
-  g.setColor(0.025, 0.025, 0.03, 0.85)
+  -- The roof-side mounting strip and the visor leaf share one padded beige finish.
+  g.setColor(0.16, 0.12, 0.08, 0.85)
   g.rectangle("fill", x - 4, hingeY - 9, width + 8, 18, 6, 6)
-  g.setColor(0.29, 0.29, 0.31)
+  g.setColor(P.visor)
   g.rectangle("fill", x, hingeY - 7, width, 14, 5, 5)
-  g.setColor(0.12, 0.12, 0.14)
+  g.setColor(P.visor_edge)
   g.rectangle("fill", x + width * 0.76 - 2, hingeY - 3, 4, 9, 2, 2)
 
   g.push()
   g.translate(x, y)
 
   -- A second matching leaf underneath gives the visor a layered, sandwich-like edge.
-  g.setColor(0.025, 0.025, 0.03, 0.8)
+  g.setColor(0.16, 0.12, 0.08, 0.8)
   g.rectangle("fill", -3, 3, width + 6, height + 7, 7, 7)
-  g.setColor(0.29, 0.29, 0.31)
+  g.setColor(P.visor)
   g.rectangle("fill", 0, 0, width, height, 6, 6)
-  g.setColor(0.29, 0.29, 0.31)
+  g.setColor(P.visor_light[1], P.visor_light[2], P.visor_light[3], 0.35)
   g.rectangle("fill", 3, 3, width - 6, height - 7, 4, 4)
-  g.setColor(0.38, 0.38, 0.4, 0.8)
+  g.setColor(P.visor_light[1], P.visor_light[2], P.visor_light[3], 0.9)
   g.line(8, 4, width - 8, 4)
-  g.setColor(0.12, 0.12, 0.14)
+  g.setColor(P.visor_edge)
   g.line(width * 0.76, 8, width * 0.76, height - 7)
   g.pop()
 end

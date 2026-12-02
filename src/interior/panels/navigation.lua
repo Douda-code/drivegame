@@ -1,26 +1,12 @@
 -- Small dash-mounted navigation unit with a simple route map and side buttons.
 local Component = require("src.interior.component")
-local Kit = require("src.interior.draw_kit")
+local Mount = require("src.interior.mount")
 local Navigation = Component.extend("navigation", { skin = "navigation", status = "placeholder" })
 
 function Navigation:drawUnit(g, unit, state)
   local x, y, w, h = unit.x, unit.y, unit.w, unit.h
   if unit.mount == "wall" then   -- arm and bolted plate holding the unit to the wall
-    local cx = x + w * 0.5
-    local arm = unit.armLength or h * 0.3
-    local plateW, plateT = w * 0.62, math.max(6, h * 0.07)
-    g.setColor(0, 0, 0, 0.4)
-    g.rectangle("fill", cx - w * 0.045 + 2, y - arm + 3, w * 0.09, arm + 2)
-    g.setColor(0.05, 0.05, 0.055)
-    g.rectangle("fill", cx - w * 0.045, y - arm, w * 0.09, arm + 3, 2, 2)
-    g.setColor(0.30, 0.32, 0.34, 0.8)
-    g.line(cx - w * 0.03, y - arm, cx - w * 0.03, y)
-    g.setColor(0, 0, 0, 0.45)
-    g.rectangle("fill", cx - plateW / 2 + 2, y - arm - plateT + 3, plateW, plateT, 2, 2)
-    g.setColor(0.24, 0.25, 0.26)
-    g.rectangle("fill", cx - plateW / 2, y - arm - plateT, plateW, plateT, 2, 2)
-    Kit.screw(g, cx - plateW * 0.34, y - arm - plateT / 2, plateT * 0.27)
-    Kit.screw(g, cx + plateW * 0.34, y - arm - plateT / 2, plateT * 0.27)
+    Mount.draw(g, x + w * 0.5, y, unit.armLength or h * 0.3, w * 0.09, w * 0.62, math.max(6, h * 0.07))
   elseif unit.mount then   -- suction cup and arm holding the unit to the glass
     local cx = x + w * 0.5
     g.setColor(0.05, 0.05, 0.055)
@@ -31,6 +17,13 @@ function Navigation:drawUnit(g, unit, state)
     g.ellipse("fill", cx, y - h * 0.17, w * 0.14, h * 0.05)
     g.setColor(0.30, 0.32, 0.34, 0.8)
     g.ellipse("line", cx, y - h * 0.17, w * 0.14, h * 0.05)
+  end
+  -- unit.flipX mirrors the unit left-to-right on screen. With the unit turned -90 degrees that is its own
+  -- vertical axis, so flip y about the unit's centre (the mount above is not flipped).
+  if unit.flipX then
+    g.push()
+    g.translate(0, 2 * (y + h / 2))
+    g.scale(1, -1)
   end
   local buttonX = x + w * 0.84
   local buttonRadius = h * 0.075
@@ -85,6 +78,7 @@ function Navigation:drawUnit(g, unit, state)
   end
   g.setColor(0.8, 0.18, 0.14)
   g.circle("fill", x + w * 0.82, y + h * 0.08, h * 0.035)
+  if unit.flipX then g.pop() end
   g.setColor(1, 1, 1)
 end
 
